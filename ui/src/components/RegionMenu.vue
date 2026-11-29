@@ -34,6 +34,13 @@
           Open Image in New Tab
         </ui-nav-item>
         <ui-nav-item
+          :href="downloadUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Download
+        </ui-nav-item>
+        <ui-nav-item
           v-if="albumUrl"
           :href="albumUrl"
           target="_blank"
@@ -88,7 +95,7 @@ import { copyImageToClipboard } from 'copy-image-clipboard';
 
 import TileViewer from './TileViewer.vue';
 import ExpandButton from './ExpandButton.vue';
-import { getFileUrl, getThumbnailUrl } from '../api';
+import { getDownloadUrl, getFileUrl, getThumbnailUrl } from '../api';
 import { computed, ref } from 'vue';
 import { useViewport } from '../use';
 import { useRoute } from 'vue-router';
@@ -156,6 +163,11 @@ export default {
       const data = this.region?.data;
       if (!data || !data.id || !data.filename) return null;
       return getFileUrl(data.id, data.filename);
+    },
+    downloadUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id || !data.filename) return null;
+      return getDownloadUrl(data.id, data.filename);
     },
     imageHeight() {
       const bounds = this.region?.bounds;

@@ -5,6 +5,7 @@
       class="viewer"
       ref="viewer"
       :geo="true"
+      :geotag="geotagSupported"
       :scene="scene"
       :view="view"
       :selectTag="selectTag"
@@ -181,6 +182,7 @@ watch(regionId, (newId, oldId) => {
 
 const { data: capabilities } = useApi(() => "/capabilities");
 const tagsSupported = computed(() => capabilities.value?.tags?.supported);
+const geotagSupported = computed(() => capabilities.value?.geotag?.supported);
 
 const contextMenu = ref(null);
 const {

@@ -156,6 +156,10 @@ type Source struct {
 
 	Clip *ai.AI
 	Geo  *geo.Geo
+
+	// ExifToolPath is the resolved exiftool binary used for metadata
+	// extraction. It is also used to embed GPS coordinates into downloads.
+	ExifToolPath string
 }
 
 func NewSource(config Config, migrations embed.FS, geo *geo.Geo) *Source {
@@ -209,6 +213,7 @@ func NewSource(config Config, migrations embed.FS, geo *geo.Geo) *Source {
 	}
 
 	// Create decoder with configured exiftool path
+	source.ExifToolPath = exifToolPath
 	source.decoder = NewDecoder(config.ExifToolCount, exifToolPath)
 
 	env := SourceEnvironment{
@@ -268,6 +273,12 @@ func NewSource(config Config, migrations embed.FS, geo *geo.Geo) *Source {
 
 func (source *Source) DB() *Database {
 	return source.database
+}
+
+// ClearInfoCache drops cached Info values, e.g. after derived GPX locations
+// have been written.
+func (source *Source) ClearInfoCache() {
+	source.imageInfoCache.Clear()
 }
 
 func (source *Source) Decoder() *Decoder {

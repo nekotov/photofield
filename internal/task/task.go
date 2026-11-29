@@ -13,6 +13,7 @@ const (
 	TypeIndexMetadata = "INDEX_METADATA"
 	TypeIndexContents = "INDEX_CONTENTS"
 	TypeIndexFaces    = "INDEX_FACES"
+	TypeGeotagMatch   = "GEOTAG_MATCH"
 )
 
 // Task represents a long-running operation that can be tracked
@@ -32,6 +33,7 @@ type Task struct {
 	Dirs           []string  `json:"-"`
 	MaxPhotos      int       `json:"-"`
 	Force          bool      `json:"-"` // Force reprocessing even if data already exists
+	TrackIDs       []string  `json:"-"` // Geotag tracks to match; empty means all
 	EnqueuedAt     time.Time `json:"-"` // Used for priority ordering within a stage
 
 	// Context for cancellation and completion signaling
@@ -203,4 +205,30 @@ func NewFacesTask(collectionId, collectionName string, dirs []string, maxPhotos 
 	return newStageTask(TypeIndexFaces, collectionId, collectionName, dirs, maxPhotos, force)
 }
 
-
+// NewGeotagMatchTask creates a task for matching photos against GPX tracks.
+func NewGeotagMatchTask(collectionId, collectionName string, dirs []string, maxPhotos int, trackIDs []string, force bool) *Task {
+	taskIDCollection := collectionId
+	if taskIDCollection == "" {
+		taskIDCollection = "all"
+	}
+	id := fmt.Sprintf("geotag-match-%s", taskIDCollection)
+	if len(trackIDs) == 1 {
+		suffix := trackIDs[0]
+		if len(suffix) > 8 {
+			suffix = suffix[:8]
+		}
+		id += "-" + suffix
+	}
+	name := "Matching GPX tracks"
+	if collectionName != "" {
+		name += " for " + collectionName
+	}
+	t := New(TypeGeotagMatch, id, name, collectionId)
+	t.Dirs = dirs
+	t.MaxPhotos = maxPhotos
+	t.TrackIDs = append([]string(nil), trackIDs...)
+	t.Force = force
+	t.CollectionName = collectionName
+	t.EnqueuedAt = time.Now()
+	return t
+}

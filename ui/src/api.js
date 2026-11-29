@@ -194,6 +194,37 @@ export function getFileUrl(id, filename) {
   return `${host()}/files/${id}/original/${filename}`;
 }
 
+export function getDownloadUrl(id, filename) {
+  if (!filename) {
+    return `${host()}/files/${id}/download/${id}`;
+  }
+  return `${host()}/files/${id}/download/${filename}`;
+}
+
+export async function getGeotagTracks() {
+  return get(`/geotag/tracks`);
+}
+
+export async function uploadGeotagTrack(filename, content) {
+  return post(`/geotag/tracks`, { filename, content });
+}
+
+export async function deleteGeotagTrack(id) {
+  return del(`/geotag/tracks/${encodeURIComponent(id)}`);
+}
+
+export async function matchGeotagTrack(id, body) {
+  return post(`/geotag/tracks/${encodeURIComponent(id)}/match`, body || {});
+}
+
+export async function matchAllGeotagTracks(body) {
+  return post(`/geotag/match`, body || {});
+}
+
+export async function getGeotagTrackPoints(id) {
+  return get(`/geotag/tracks/${encodeURIComponent(id)}/points`);
+}
+
 export async function getFileBlob(id) {
   return getBlob(`/files/` + id);
 }

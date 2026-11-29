@@ -28,6 +28,13 @@ func (c *InfoCache) Delete(id ImageId) {
 	c.cache.Del((uint32)(id))
 }
 
+func (c *InfoCache) Clear() {
+	if c == nil || c.cache == nil {
+		return
+	}
+	c.cache.Clear()
+}
+
 func newInfoCache() InfoCache {
 	cache, err := ristretto.NewCache(&ristretto.Config[uint32, Info]{
 		NumCounters: 1e6,     // number of keys to track frequency of (1M).

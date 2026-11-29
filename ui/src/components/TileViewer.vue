@@ -21,13 +21,14 @@ import XYZ from 'ol/source/XYZ';
 import OSM from 'ol/source/OSM';
 import GeoJSON from 'ol/format/GeoJSON';
 import TileLayer from 'ol/layer/Tile';
+import VectorLayer from 'ol/layer/Vector';
 import View from 'ol/View';
 import Projection from 'ol/proj/Projection';
 import { easeIn, easeOut, linear } from 'ol/easing';
 import { defaults as defaultInteractions, DragBox, DragPan, MouseWheelZoom } from 'ol/interaction';
 import { defaults as defaultControls } from 'ol/control';
 import Kinetic from 'ol/Kinetic';
-import { addCoordinateTransforms, get as getProjection, toLonLat } from 'ol/proj';
+import { addCoordinateTransforms, fromLonLat, get as getProjection, toLonLat } from 'ol/proj';
 import { getBottomLeft, getTopLeft, getTopRight, getBottomRight } from 'ol/extent';
 
 import equal from 'fast-deep-equal';
@@ -36,12 +37,16 @@ import Geoview from './openlayers/geoview.js';
 import PhotoSkeleton from './PhotoSkeleton.vue';
 
 import "ol/ol.css";
-import { getFeaturesUrl, getPreviewUrl, getTileUrl } from '../api';
-import { useColorMode } from '@vueuse/core';
+import { getFeaturesUrl, getGeotagTrackPoints, getGeotagTracks, getPreviewUrl, getTileUrl } from '../api';
+import { useColorMode, useEventBus } from '@vueuse/core';
 import VectorTileLayer from 'ol/layer/VectorTile';
 import VectorTile from 'ol/source/VectorTile';
+import VectorSource from 'ol/source/Vector';
+import { Feature } from 'ol';
+import { LineString } from 'ol/geom';
 import Style from 'ol/style/Style';
 import Fill from 'ol/style/Fill';
+import Stroke from 'ol/style/Stroke';
 import Icon from 'ol/style/Icon';
 
 // Detect Mac platform (replaces the removed ol/has MAC constant)
@@ -87,6 +92,7 @@ export default {
     debug: Object,
     loading: Boolean,
     geo: Boolean,
+    geotag: Boolean,
     viewport: Object,
     qualityPreset: String,
   },
@@ -118,7 +124,14 @@ export default {
     this.loadingMainTiles = 0;
     this.preloadedView = null;
     this.imageStyles = new global.Map();
+    this.gpxLayer = null;
+    this.gpxLoaded = false;
+    this.geotagTracksEvent = useEventBus("geotag-tracks-changed");
+    this.geotagTracksEvent.on(this.onGeotagTracksChanged);
     this.reset();
+  },
+  beforeUnmount() {
+    this.geotagTracksEvent?.off(this.onGeotagTracksChanged);
   },
   setup() {
     const colorMode = useColorMode();
@@ -151,6 +164,12 @@ export default {
     geo(newGeo, oldGeo) {
       if (newGeo != oldGeo) {
         this.reset();
+      }
+    },
+
+    geotag(newGeotag, oldGeotag) {
+      if (newGeotag && !oldGeotag) {
+        this.loadGpxTracks();
       }
     },
 
@@ -501,8 +520,27 @@ export default {
           style: this.styleFunction,
         })
 
+        const gpxLayer = new VectorLayer({
+          properties: {
+            gpx: true,
+          },
+          source: new VectorSource(),
+          style: new Style({
+            stroke: new Stroke({
+              color: "rgba(30, 110, 255, 0.85)",
+              width: 3,
+            }),
+          }),
+        })
+        this.gpxLayer = gpxLayer;
+        this.gpxLoaded = false;
+        if (this.geotag) {
+          this.loadGpxTracks();
+        }
+
         return [
           osmLayer,
+          gpxLayer,
           main,
           vector,
         ]
@@ -511,6 +549,45 @@ export default {
           main,
         ];
       }
+    },
+
+    async loadGpxTracks() {
+      if (!this.geotag || !this.gpxLayer || this.gpxLoaded) return;
+      this.gpxLoaded = true;
+      this.gpxGeneration = (this.gpxGeneration || 0) + 1;
+      const generation = this.gpxGeneration;
+      const layer = this.gpxLayer;
+      const source = layer.getSource();
+      const projection = this.projection;
+      try {
+        const lines = [];
+        const tracks = await getGeotagTracks();
+        for (const track of tracks?.items || []) {
+          const points = await getGeotagTrackPoints(track.id);
+          for (const segment of points?.segments || []) {
+            const coordinates = (segment.points || [])
+              .map(point => fromLonLat([point.lng, point.lat], projection));
+            if (coordinates.length < 2) continue;
+            lines.push({ track_id: track.id, coordinates });
+          }
+        }
+        if (generation !== this.gpxGeneration) return;
+        for (const line of lines) {
+          source.addFeature(new Feature({
+            track_id: line.track_id,
+            geometry: new LineString(line.coordinates),
+          }));
+        }
+      } catch (error) {
+        console.debug("geotag tracks not available", error);
+      }
+    },
+
+    onGeotagTracksChanged() {
+      this.gpxLoaded = false;
+      this.gpxGeneration = (this.gpxGeneration || 0) + 1;
+      this.gpxLayer?.getSource().clear();
+      this.loadGpxTracks();
     },
 
     onMainTileLoadStart(event) {

@@ -99,6 +99,50 @@ geo:
     # name_col: name_conve # Natural Earth urban areas
     # name_col: NAME_LONG # Natural Earth countries 
 
+geotag:
+  # Non-destructive GPX track based geotagging.
+  #
+  # Photos are never modified. GPX tracks are stored separately from the
+  # originals and matched coordinates are kept in the cache database. The
+  # Download action creates a temporary copy with GPS EXIF metadata embedded
+  # using exiftool.
+  #
+  # Enable GPX track import and matching.
+  #
+  # enable: true
+
+  # Directory containing .gpx files. Relative paths are relative to the
+  # data directory (PHOTOFIELD_DATA_DIR). Files can be dropped here
+  # directly or uploaded through the UI/API.
+  #
+  dir: gpx
+
+  # Automatically match newly imported tracks against indexed photos.
+  # Matching can also be triggered manually from the UI or API.
+  #
+  auto_match: false
+
+  # Maximum gap between two track points used to interpolate a photo
+  # location. Uses Go duration syntax.
+  #
+  max_time_gap: 15m
+
+  # Reject matches implying a speed above this between track points.
+  # Set to a very high value to effectively disable the check.
+  #
+  max_speed_kmh: 250
+
+  # Timezone to use for photos without a timezone in their EXIF data.
+  #
+  # auto infers an offset per track from the photo timestamps.
+  # Other supported values: UTC, +02:00, Europe/Kyiv.
+  #
+  photo_timezone: auto
+
+  # Maximum GPX upload size.
+  #
+  max_upload_size: 64Mi
+
 media:
   # Extract metadata from this many files concurrently
   concurrent_meta_loads: 8

@@ -90,6 +90,9 @@ layouts.
 * **Reverse geolocation**. Local, embedded reverse geolocation of ~50 thousand
   places via [tinygpkg] with negligible overhead supported in the Timeline and
   Flex layouts.
+* **GPX geotagging**. Import GPX tracks to add location data to photos without
+  EXIF GPS. Originals are never modified; matches are cached locally and can be
+  embedded into downloaded copies.
 * **Flexible media/thumbnail system**. Stores small thumbnails using SQLite,
   uses FFmpeg for on-the-fly format conversion, extracts embedded thumbnails
   from JPEG files, re-uses Synology Moments / Photo Station thumbnails, and

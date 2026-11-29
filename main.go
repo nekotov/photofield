@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -57,6 +58,7 @@ import (
 	"photofield/internal/collection"
 	"photofield/internal/fs/rewrite"
 	"photofield/internal/geo"
+	"photofield/internal/geotag"
 	"photofield/internal/image"
 	"photofield/internal/image/pipeline"
 	pfio "photofield/internal/io"
@@ -112,12 +114,17 @@ type ImagePool struct {
 
 var imageSource *image.Source
 var globalGeo *geo.Geo
+var globalGeotag *geotag.Service
 var sceneSource *scene.SceneSource
 var collections []collection.Collection
 var pipelineCoordinator *pipeline.Coordinator
 
 var requestsOut chan struct{}
 var requests []ApiRequest
+
+// apiGeotagUploadLimit limits POST /geotag/tracks request bodies. It is read
+// by middleware on every request because configuration can be hot reloaded.
+var apiGeotagUploadLimit atomic.Int64
 var requestsMutex sync.Mutex
 
 var httpLatency = promauto.NewHistogramVec(prometheus.HistogramOpts{
@@ -350,6 +357,21 @@ func renderSample(config render.Render, scene *render.Scene) {
 	}
 	png.Encode(f, image)
 	f.Close()
+}
+
+// geotagBodyLimitMiddleware limits GPX upload request bodies before the
+// generated API handler decodes them.
+func geotagBodyLimitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/geotag/tracks") {
+			limit := apiGeotagUploadLimit.Load()
+			if limit <= 0 {
+				limit = 64 << 20
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func IndexHandler(entrypoint string) func(w http.ResponseWriter, r *http.Request) {
@@ -625,8 +647,10 @@ func taskDisplayOrder(taskType string) int {
 		return 1
 	case string(openapi.TaskTypeINDEXFACES):
 		return 2
-	default:
+	case string(openapi.TaskTypeGEOTAGMATCH):
 		return 3
+	default:
+		return 4
 	}
 }
 
@@ -836,6 +860,13 @@ func (*Api) GetCapabilities(w http.ResponseWriter, r *http.Request) {
 	capabilities.Tags.Supported = tagsEnabled
 	capabilities.Docs.Supported = docsurl != ""
 	capabilities.Docs.Url = docsurl
+	if geotagAvailable() {
+		exifWrite := globalGeotag.ExifWriteAvailable()
+		capabilities.Geotag = &openapi.GeotagCapability{
+			Capability: openapi.Capability{Supported: true},
+			ExifWrite:  &exifWrite,
+		}
+	}
 	respond(w, r, http.StatusOK, capabilities)
 }
 
@@ -1947,6 +1978,9 @@ func applyConfig(appConfig *AppConfig) {
 		}
 		globalGeo = nil
 	}
+	globalGeotag = nil
+	// Leave room for JSON escaping of the GPX XML content.
+	apiGeotagUploadLimit.Store(appConfig.Geotag.MaxUploadSizeBytes()*2 + (1 << 20))
 
 	if tileRequestConfig.Concurrency > 0 {
 		close(requestsOut)
@@ -1976,6 +2010,25 @@ func applyConfig(appConfig *AppConfig) {
 	imageSource = image.NewSource(appConfig.Media, migrations, globalGeo)
 	if oldSource != nil {
 		oldSource.Close()
+	}
+
+	geotagConcurrency := appConfig.Media.ExifToolCount
+	if geotagConcurrency <= 0 {
+		geotagConcurrency = 2
+	}
+	geotagService, geotagErr := geotag.NewService(
+		appConfig.Geotag,
+		appConfig.Media.DataDir,
+		imageSource.ExifToolPath,
+		geotagConcurrency,
+	)
+	if geotagErr != nil {
+		log.Printf("geotag disabled: %v", geotagErr)
+	} else {
+		globalGeotag = geotagService
+		if globalGeotag.Enabled() {
+			log.Printf("geotag enabled, photo timezone: %s", globalGeotag.TimezoneDescription())
+		}
 	}
 
 	if appConfig.AI.TextualHost() != "" {
@@ -2022,6 +2075,8 @@ func applyConfig(appConfig *AppConfig) {
 		ThumbnailWorkers:    appConfig.Media.ConcurrentColorLoads,
 		ContentsWorkers:     appConfig.Media.ConcurrentAILoads,
 		FaceWorkers:         appConfig.Media.ConcurrentMetaLoads,
+		Geotag:              globalGeotag,
+		InvalidateInfoCache: imageSource.ClearInfoCache,
 	}
 	pipelineCoordinator = pipeline.NewCoordinator(context.Background(), pipelineCfg)
 
@@ -2452,6 +2507,14 @@ func main() {
 		<-contentsPt.Completed()
 		<-facesPt.Completed()
 
+		// Also wait for follow-up tasks such as automatic GPX matching.
+		waitCtx, waitCancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		waitErr := pipelineCoordinator.WaitIdle(waitCtx)
+		waitCancel()
+		if waitErr != nil {
+			log.Printf("collection %s scan follow-up wait: %v", *scanFlag, waitErr)
+		}
+
 		log.Printf("collection %s scan finished", *scanFlag)
 
 		imageSource.Close()
@@ -2495,7 +2558,7 @@ func main() {
 		}
 
 		var api Api
-		r.Mount("/", openapi.Handler(&api))
+		r.Mount("/", geotagBodyLimitMiddleware(openapi.Handler(&api)))
 		r.Mount("/metrics", promhttp.Handler())
 		r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")

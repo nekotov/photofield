@@ -42,6 +42,8 @@ const (
 
 // Defines values for TaskType.
 const (
+	TaskTypeGEOTAGMATCH TaskType = "GEOTAG_MATCH"
+
 	TaskTypeINDEXALL TaskType = "INDEX_ALL"
 
 	TaskTypeINDEXCONTENTS TaskType = "INDEX_CONTENTS"
@@ -67,9 +69,10 @@ type Bounds struct {
 
 // Capabilities defines model for Capabilities.
 type Capabilities struct {
-	Docs   DocsCapability `json:"docs"`
-	Search Capability     `json:"search"`
-	Tags   Capability     `json:"tags"`
+	Docs   DocsCapability    `json:"docs"`
+	Geotag *GeotagCapability `json:"geotag,omitempty"`
+	Search Capability        `json:"search"`
+	Tags   Capability        `json:"tags"`
 }
 
 // Capability defines model for Capability.
@@ -193,6 +196,78 @@ type GeoJSONProperties struct {
 
 	// Feature text to be displayed on the map
 	Text *string `json:"text,omitempty"`
+}
+
+// GeotagBounds defines model for GeotagBounds.
+type GeotagBounds struct {
+	MaxLat float64 `json:"max_lat"`
+	MaxLng float64 `json:"max_lng"`
+	MinLat float64 `json:"min_lat"`
+	MinLng float64 `json:"min_lng"`
+}
+
+// GeotagCapability defines model for GeotagCapability.
+type GeotagCapability struct {
+	// Embedded struct due to allOf(#/components/schemas/Capability)
+	Capability `yaml:",inline"`
+	// Embedded fields due to inline allOf schema
+	// Whether downloads can embed GPS EXIF metadata.
+	ExifWrite *bool `json:"exif_write,omitempty"`
+}
+
+// GeotagMatch defines model for GeotagMatch.
+type GeotagMatch struct {
+	CollectionId *CollectionId `json:"collection_id,omitempty"`
+
+	// Re-evaluate photos that already have derived coordinates.
+	Force *bool `json:"force,omitempty"`
+}
+
+// GeotagPoint defines model for GeotagPoint.
+type GeotagPoint struct {
+	Elevation *float64   `json:"elevation,omitempty"`
+	Lat       float64    `json:"lat"`
+	Lng       float64    `json:"lng"`
+	Time      *time.Time `json:"time,omitempty"`
+}
+
+// GeotagSegment defines model for GeotagSegment.
+type GeotagSegment struct {
+	Points []GeotagPoint `json:"points"`
+}
+
+// GeotagTrack defines model for GeotagTrack.
+type GeotagTrack struct {
+	Bounds      *GeotagBounds `json:"bounds,omitempty"`
+	Description *string       `json:"description,omitempty"`
+	End         *time.Time    `json:"end,omitempty"`
+	Filename    string        `json:"filename"`
+
+	// Stable content hash of the GPX file.
+	Id              string     `json:"id"`
+	MatchedCount    int        `json:"matched_count"`
+	Name            *string    `json:"name,omitempty"`
+	PointCount      int        `json:"point_count"`
+	Start           *time.Time `json:"start,omitempty"`
+	TimedPointCount int        `json:"timed_point_count"`
+}
+
+// GeotagTrackPoints defines model for GeotagTrackPoints.
+type GeotagTrackPoints struct {
+	Id       string          `json:"id"`
+	Segments []GeotagSegment `json:"segments"`
+}
+
+// GeotagTrackUpload defines model for GeotagTrackUpload.
+type GeotagTrackUpload struct {
+	// Raw GPX XML.
+	Content  string `json:"content"`
+	Filename string `json:"filename"`
+}
+
+// GeotagTracks defines model for GeotagTracks.
+type GeotagTracks struct {
+	Items []GeotagTrack `json:"items"`
 }
 
 // ImageHeight defines model for ImageHeight.
@@ -373,6 +448,9 @@ type FileIdPathParam FileId
 // FilenamePathParam defines model for FilenamePathParam.
 type FilenamePathParam string
 
+// GeotagTrackIdPathParam defines model for GeotagTrackIdPathParam.
+type GeotagTrackIdPathParam string
+
 // SearchParam defines model for SearchParam.
 type SearchParam Search
 
@@ -423,6 +501,15 @@ type GetFilesIdPreviewsFilenameParams struct {
 	// Crop height in original image pixels.
 	CropH *int `json:"crop_h,omitempty"`
 }
+
+// PostGeotagMatchJSONBody defines parameters for PostGeotagMatch.
+type PostGeotagMatchJSONBody GeotagMatch
+
+// PostGeotagTracksJSONBody defines parameters for PostGeotagTracks.
+type PostGeotagTracksJSONBody GeotagTrackUpload
+
+// PostGeotagTracksIdMatchJSONBody defines parameters for PostGeotagTracksIdMatch.
+type PostGeotagTracksIdMatchJSONBody GeotagMatch
 
 // GetScenesParams defines parameters for GetScenes.
 type GetScenesParams struct {
@@ -543,6 +630,15 @@ type PostTasksJSONBody struct {
 	Type TaskType `json:"type"`
 }
 
+// PostGeotagMatchJSONRequestBody defines body for PostGeotagMatch for application/json ContentType.
+type PostGeotagMatchJSONRequestBody PostGeotagMatchJSONBody
+
+// PostGeotagTracksJSONRequestBody defines body for PostGeotagTracks for application/json ContentType.
+type PostGeotagTracksJSONRequestBody PostGeotagTracksJSONBody
+
+// PostGeotagTracksIdMatchJSONRequestBody defines body for PostGeotagTracksIdMatch for application/json ContentType.
+type PostGeotagTracksIdMatchJSONRequestBody PostGeotagTracksIdMatchJSONBody
+
 // PostScenesJSONRequestBody defines body for PostScenes for application/json ContentType.
 type PostScenesJSONRequestBody PostScenesJSONBody
 
@@ -576,6 +672,9 @@ type ServerInterface interface {
 	// (GET /files/{id})
 	GetFilesId(w http.ResponseWriter, r *http.Request, id FileIdPathParam)
 
+	// (GET /files/{id}/download/{filename})
+	GetFilesIdDownloadFilename(w http.ResponseWriter, r *http.Request, id FileIdPathParam, filename FilenamePathParam)
+
 	// (GET /files/{id}/original/{filename})
 	GetFilesIdOriginalFilename(w http.ResponseWriter, r *http.Request, id FileIdPathParam, filename FilenamePathParam)
 
@@ -584,6 +683,24 @@ type ServerInterface interface {
 
 	// (GET /files/{id}/variants/{size}/{filename})
 	GetFilesIdVariantsSizeFilename(w http.ResponseWriter, r *http.Request, id FileIdPathParam, size SizePathParam, filename FilenamePathParam)
+
+	// (POST /geotag/match)
+	PostGeotagMatch(w http.ResponseWriter, r *http.Request)
+
+	// (GET /geotag/tracks)
+	GetGeotagTracks(w http.ResponseWriter, r *http.Request)
+
+	// (POST /geotag/tracks)
+	PostGeotagTracks(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /geotag/tracks/{id})
+	DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
+
+	// (POST /geotag/tracks/{id}/match)
+	PostGeotagTracksIdMatch(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
+
+	// (GET /geotag/tracks/{id}/points)
+	GetGeotagTracksIdPoints(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
 
 	// (GET /scenes)
 	GetScenes(w http.ResponseWriter, r *http.Request, params GetScenesParams)
@@ -815,6 +932,41 @@ func (siw *ServerInterfaceWrapper) GetFilesId(w http.ResponseWriter, r *http.Req
 	handler(w, r.WithContext(ctx))
 }
 
+// GetFilesIdDownloadFilename operation middleware
+func (siw *ServerInterfaceWrapper) GetFilesIdDownloadFilename(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id FileIdPathParam
+
+	err = runtime.BindStyledParameter("simple", false, "id", chi.URLParam(r, "id"), &id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter id: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "filename" -------------
+	var filename FilenamePathParam
+
+	err = runtime.BindStyledParameter("simple", false, "filename", chi.URLParam(r, "filename"), &filename)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter filename: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFilesIdDownloadFilename(w, r, id, filename)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
 // GetFilesIdOriginalFilename operation middleware
 func (siw *ServerInterfaceWrapper) GetFilesIdOriginalFilename(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -1011,6 +1163,129 @@ func (siw *ServerInterfaceWrapper) GetFilesIdVariantsSizeFilename(w http.Respons
 
 	var handler = func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFilesIdVariantsSizeFilename(w, r, id, size, filename)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// PostGeotagMatch operation middleware
+func (siw *ServerInterfaceWrapper) PostGeotagMatch(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostGeotagMatch(w, r)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// GetGeotagTracks operation middleware
+func (siw *ServerInterfaceWrapper) GetGeotagTracks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeotagTracks(w, r)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// PostGeotagTracks operation middleware
+func (siw *ServerInterfaceWrapper) PostGeotagTracks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostGeotagTracks(w, r)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// DeleteGeotagTracksId operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id GeotagTrackIdPathParam
+
+	err = runtime.BindStyledParameter("simple", false, "id", chi.URLParam(r, "id"), &id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter id: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGeotagTracksId(w, r, id)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// PostGeotagTracksIdMatch operation middleware
+func (siw *ServerInterfaceWrapper) PostGeotagTracksIdMatch(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id GeotagTrackIdPathParam
+
+	err = runtime.BindStyledParameter("simple", false, "id", chi.URLParam(r, "id"), &id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter id: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostGeotagTracksIdMatch(w, r, id)
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler(w, r.WithContext(ctx))
+}
+
+// GetGeotagTracksIdPoints operation middleware
+func (siw *ServerInterfaceWrapper) GetGeotagTracksIdPoints(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id GeotagTrackIdPathParam
+
+	err = runtime.BindStyledParameter("simple", false, "id", chi.URLParam(r, "id"), &id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter id: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	var handler = func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeotagTracksIdPoints(w, r, id)
 	}
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1939,6 +2214,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/files/{id}", wrapper.GetFilesId)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/files/{id}/download/{filename}", wrapper.GetFilesIdDownloadFilename)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/files/{id}/original/{filename}", wrapper.GetFilesIdOriginalFilename)
 	})
 	r.Group(func(r chi.Router) {
@@ -1946,6 +2224,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/files/{id}/variants/{size}/{filename}", wrapper.GetFilesIdVariantsSizeFilename)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/geotag/match", wrapper.PostGeotagMatch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/geotag/tracks", wrapper.GetGeotagTracks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/geotag/tracks", wrapper.PostGeotagTracks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/geotag/tracks/{id}", wrapper.DeleteGeotagTracksId)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/geotag/tracks/{id}/match", wrapper.PostGeotagTracksIdMatch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/geotag/tracks/{id}/points", wrapper.GetGeotagTracksIdPoints)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/scenes", wrapper.GetScenes)

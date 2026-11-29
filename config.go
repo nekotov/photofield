@@ -9,13 +9,14 @@ import (
 	"photofield/internal/collection"
 	"photofield/internal/fs"
 	"photofield/internal/geo"
+	"photofield/internal/geotag"
 	"photofield/internal/image"
 	"photofield/internal/layout"
 	"photofield/internal/render"
 	"photofield/internal/tag"
 
-	"github.com/goccy/go-yaml"
 	"dario.cat/mergo"
+	"github.com/goccy/go-yaml"
 )
 
 type AppConfig struct {
@@ -24,8 +25,9 @@ type AppConfig struct {
 	Layout        layout.Layout           `json:"layout"`
 	Render        render.Render           `json:"render"`
 	Media         image.Config            `json:"media"`
-	AI            ai.AI                 `json:"ai"`
+	AI            ai.AI                   `json:"ai"`
 	Geo           geo.Config              `json:"geo"`
+	Geotag        geotag.Config           `json:"geotag"`
 	Tags          tag.Config              `json:"tags"`
 	TileRequests  TileRequestConfig       `json:"tile_requests"`
 }

@@ -103,6 +103,33 @@
           </ui-dialog-content>
         </ui-dialog>
 
+        <ui-icon-button
+          v-if="capabilities?.geotag?.supported"
+          icon="route"
+          class="geotag-toggle"
+          :class="{ toolbarItemClass }"
+          @click="showGeotagTracks = !showGeotagTracks"
+        >
+        </ui-icon-button>
+
+        <ui-dialog
+          v-if="capabilities?.geotag?.supported"
+          class="geotag-dialog"
+          v-model="showGeotagTracks"
+          fullscreen
+          maskClosable
+        >
+          <ui-dialog-title>GPX Tracks</ui-dialog-title>
+          <ui-dialog-content>
+            <geotag-tracks />
+            <ui-dialog-actions>
+              <ui-button @click="showGeotagTracks = false">
+                Close
+              </ui-button>
+            </ui-dialog-actions>
+          </ui-dialog-content>
+        </ui-dialog>
+
         <ui-card class="tasks" :class="{ hidden: !tasksExpanded, toolbarItemClass }">
           <div class="empty" v-if="!tasks?.length">
             No background tasks running.
@@ -183,6 +210,7 @@ import DisplaySettings from './components/DisplaySettings.vue'
 import TaskList from './components/TaskList.vue';
 import CollectionPanel from './components/CollectionPanel.vue';
 import TagEditor from './components/TagEditor.vue';
+import GeotagTracks from './components/GeotagTracks.vue';
 import ColorModeSwitch from './components/ColorModeSwitch.vue';
 import { useColorMode, useEventBus } from '@vueuse/core';
 import { useHead } from '@unhead/vue';
@@ -196,6 +224,7 @@ export default {
     TaskList,
     CollectionPanel,
     TagEditor,
+    GeotagTracks,
     ColorModeSwitch,
   },
   
@@ -208,6 +237,7 @@ export default {
       tasksExpanded: false,
       collectionExpanded: false,
       showTagEditor: false,
+      showGeotagTracks: false,
       collectionExpandedPending: false,
       load: {
         image: 0,

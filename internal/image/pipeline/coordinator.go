@@ -5,8 +5,10 @@ import (
 	"log"
 	"sort"
 	"sync"
+	"time"
 
 	"photofield/internal/ai"
+	"photofield/internal/geotag"
 	img "photofield/internal/image"
 	"photofield/internal/task"
 )
@@ -33,8 +35,15 @@ type Config struct {
 	FaceDetector    FaceDetector
 	MaxFaceFileSize int64 // Max file size for face detection (bytes)
 
+	// GPX based geotagging
+	Geotag *geotag.Service
+
+	// InvalidateInfoCache is called after derived locations change so that
+	// cached Info values do not keep stale coordinates.
+	InvalidateInfoCache func()
+
 	// File scanning
-	Extensions     []string
+	Extensions      []string
 	VideoExtensions []string
 
 	// Worker counts
@@ -60,6 +69,8 @@ func stagePriority(taskType string) int {
 		return 1
 	case task.TypeIndexFaces:
 		return 0
+	case task.TypeGeotagMatch:
+		return 1
 	default:
 		return -2
 	}
@@ -307,10 +318,15 @@ func (c *Coordinator) processTask(t *task.Task) {
 			}
 		case task.TypeIndexMetadata:
 			err = RunMetadata(t.Context(), c.cfg, t)
+			if err == nil && c.cfg.Geotag != nil && c.cfg.Geotag.Enabled() && c.cfg.Geotag.Config.AutoMatch {
+				c.AddGeotagMatch(t.CollectionId, t.CollectionName, t.Dirs, t.MaxPhotos, nil, false)
+			}
 		case task.TypeIndexContents:
 			err = RunContents(t.Context(), c.cfg, t)
 		case task.TypeIndexFaces:
 			err = RunFaces(t.Context(), c.cfg, t)
+		case task.TypeGeotagMatch:
+			err = RunGeotagMatch(t.Context(), c.cfg, t)
 		default:
 			log.Printf("index task error: unknown type: %q: %s\n", t.Id, t.Type)
 			return
@@ -408,6 +424,11 @@ func (c *Coordinator) AddFaces(collectionId, collectionName string, dirs []strin
 	return c.addTask(task.NewFacesTask(collectionId, collectionName, dirs, maxPhotos, force))
 }
 
+// AddGeotagMatch queues a GPX matching task. Empty trackIDs means all tracks.
+func (c *Coordinator) AddGeotagMatch(collectionId, collectionName string, dirs []string, maxPhotos int, trackIDs []string, force bool) (*task.Task, bool) {
+	return c.addTask(task.NewGeotagMatchTask(collectionId, collectionName, dirs, maxPhotos, trackIDs, force))
+}
+
 // AddAll queues all three stages (metadata, contents, faces) for the given collection.
 // Returns one entry per stage with a bool indicating whether it was newly added.
 func (c *Coordinator) AddAll(collectionId, collectionName string, dirs []string, maxPhotos int, force bool) ([3]*task.Task, [3]bool) {
@@ -417,6 +438,23 @@ func (c *Coordinator) AddAll(collectionId, collectionName string, dirs []string,
 	tasks[1], isNew[1] = c.AddContents(collectionId, collectionName, dirs, maxPhotos, force)
 	tasks[2], isNew[2] = c.AddFaces(collectionId, collectionName, dirs, maxPhotos, force)
 	return tasks, isNew
+}
+
+// WaitIdle blocks until no tasks are queued or running, including tasks
+// enqueued automatically by other stages.
+func (c *Coordinator) WaitIdle(ctx context.Context) error {
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if len(c.List()) == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
 }
 
 // Get retrieves a task by ID

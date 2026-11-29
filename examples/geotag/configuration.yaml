@@ -1,0 +1,52 @@
+# Example Photofield configuration with non-destructive GPX geotagging.
+#
+# Place this file in the directory mounted at /app/data:
+#   examples/geotag/docker-compose.yaml -> ./photofield-data/configuration.yaml
+#
+# GPX files can be uploaded through the UI or copied to
+# ./photofield-data/gpx/ on the host.
+
+collections:
+  - name: Photos
+    dirs:
+      - /app/photos
+
+# Optional: reverse geocode matched coordinates into place names.
+geo:
+  reverse_geocode: true
+
+geotag:
+  # Enable GPX track import and matching.
+  enable: true
+
+  # Directory for GPX files, relative to the data directory.
+  # With the example compose file this resolves to /app/data/gpx.
+  dir: gpx
+
+  # Match new uploads automatically. You can also use "Match" in the
+  # GPX Tracks dialog or POST /geotag/tracks/{id}/match.
+  auto_match: false
+
+  # Maximum time gap between track points used for interpolation.
+  max_time_gap: 15m
+
+  # Reject matches implying an implausible speed between track points.
+  max_speed_kmh: 250
+
+  # Timezone for photos whose EXIF timestamp has no timezone.
+  #
+  # auto infers an offset per track. If inference is ambiguous (for example
+  # a single photo near the edge of a short track), set an explicit value:
+  #   photo_timezone: UTC
+  #   photo_timezone: "+02:00"
+  #   photo_timezone: Europe/Kyiv
+  photo_timezone: auto
+
+  # Maximum GPX upload size.
+  max_upload_size: 64Mi
+
+media:
+  # ExifTool is used for metadata extraction and for embedding GPS
+  # coordinates into downloaded copies. It is included in the official
+  # Docker image.
+  exif_tool_count: 4

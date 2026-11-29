@@ -574,6 +574,22 @@ paths:
         "404":
           $ref: "#/components/responses/FileNotFound"
 
+  /files/{id}/download/{filename}:
+    get:
+      description: |
+        Download a file as an attachment. If the photo has coordinates
+        derived from a GPX track and no EXIF GPS, a temporary copy with GPS
+        EXIF metadata embedded is served. The original file is never modified.
+      tags: ["Files"]
+      parameters:
+        - $ref: "#/components/parameters/FileIdPathParam"
+        - $ref: "#/components/parameters/FilenamePathParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/FileResponse"
+        "404":
+          $ref: "#/components/responses/FileNotFound"
+
   /files/{id}/variants/{size}/{filename}:
     get:
       description: Get an image or resized video variant/thumbnail of the
@@ -798,6 +814,178 @@ paths:
                     minimum: 0
                     example: 13
 
+  /geotag/tracks:
+    get:
+      description: List stored GPX tracks and their match counts.
+      tags: ["Geotag"]
+      responses:
+        "200":
+          description: List of GPX tracks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeotagTracks"
+        "404":
+          description: Geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      description: |
+        Upload a GPX track. The track is stored in the configured GPX
+        directory and never written into photo collections.
+      tags: ["Geotag"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeotagTrackUpload"
+      responses:
+        "201":
+          description: Track created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeotagTrack"
+        "200":
+          description: Identical track already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeotagTrack"
+        "400":
+          description: Invalid GPX or request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /geotag/tracks/{id}:
+    delete:
+      description: Delete a GPX track and clear coordinates matched from it.
+      tags: ["Geotag"]
+      parameters:
+        - $ref: "#/components/parameters/GeotagTrackIdPathParam"
+      responses:
+        "204":
+          description: Track deleted.
+        "404":
+          description: Track not found or geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /geotag/tracks/{id}/match:
+    post:
+      description: Match photos against a specific GPX track.
+      tags: ["Geotag"]
+      parameters:
+        - $ref: "#/components/parameters/GeotagTrackIdPathParam"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeotagMatch"
+      responses:
+        "202":
+          description: Matching task accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+        "404":
+          description: Track not found or geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: A matching task is already running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+
+  /geotag/match:
+    post:
+      description: Match photos against all stored GPX tracks.
+      tags: ["Geotag"]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeotagMatch"
+      responses:
+        "202":
+          description: Matching task accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+        "404":
+          description: Geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: A matching task is already running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+
+  /geotag/tracks/{id}/points:
+    get:
+      description: Get track points for map display.
+      tags: ["Geotag"]
+      parameters:
+        - $ref: "#/components/parameters/GeotagTrackIdPathParam"
+      responses:
+        "200":
+          description: Track segments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeotagTrackPoints"
+        "404":
+          description: Track not found or geotagging is not enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /tasks:
     post:
       description: Create a new task e.g. scan the file system for files
@@ -955,6 +1143,15 @@ components:
         type: string
         example: photo.jpg
 
+    GeotagTrackIdPathParam:
+      name: id
+      in: path
+      required: true
+      description: GPX track content hash.
+      schema:
+        type: string
+        example: 2f1c0b5e8d0a7c3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a
+
     SizePathParam:
       name: size
       in: path
@@ -1058,7 +1255,18 @@ components:
           $ref: "#/components/schemas/Capability"
         docs:
           $ref: "#/components/schemas/DocsCapability"
-          
+        geotag:
+          $ref: "#/components/schemas/GeotagCapability"
+
+    GeotagCapability:
+      allOf:
+        - $ref: "#/components/schemas/Capability"
+        - type: object
+          properties:
+            exif_write:
+              type: boolean
+              description: Whether downloads can embed GPS EXIF metadata.
+
     Capability:
       type: object
       required:
@@ -1261,6 +1469,7 @@ components:
         - INDEX_CONTENTS_AI
         - INDEX_FACES
         - INDEX_ALL
+        - GEOTAG_MATCH
     
     CollectionId:
       type: string
@@ -1583,3 +1792,131 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FileInfo"
+
+    GeotagBounds:
+      type: object
+      required:
+        - min_lat
+        - min_lng
+        - max_lat
+        - max_lng
+      properties:
+        min_lat:
+          type: number
+          format: double
+        min_lng:
+          type: number
+          format: double
+        max_lat:
+          type: number
+          format: double
+        max_lng:
+          type: number
+          format: double
+
+    GeotagTrack:
+      type: object
+      required:
+        - id
+        - filename
+        - point_count
+        - timed_point_count
+        - matched_count
+      properties:
+        id:
+          type: string
+          description: Stable content hash of the GPX file.
+        filename:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        point_count:
+          type: integer
+        timed_point_count:
+          type: integer
+        matched_count:
+          type: integer
+        bounds:
+          $ref: "#/components/schemas/GeotagBounds"
+
+    GeotagTracks:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeotagTrack"
+
+    GeotagTrackUpload:
+      type: object
+      required:
+        - filename
+        - content
+      properties:
+        filename:
+          type: string
+          example: trip.gpx
+        content:
+          type: string
+          description: Raw GPX XML.
+
+    GeotagMatch:
+      type: object
+      properties:
+        collection_id:
+          $ref: "#/components/schemas/CollectionId"
+        force:
+          type: boolean
+          description: Re-evaluate photos that already have derived coordinates.
+
+    GeotagPoint:
+      type: object
+      required:
+        - lat
+        - lng
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        elevation:
+          type: number
+          format: double
+        time:
+          type: string
+          format: date-time
+
+    GeotagSegment:
+      type: object
+      required:
+        - points
+      properties:
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeotagPoint"
+
+    GeotagTrackPoints:
+      type: object
+      required:
+        - id
+        - segments
+      properties:
+        id:
+          type: string
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeotagSegment"

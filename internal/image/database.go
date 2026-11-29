@@ -103,30 +103,52 @@ type Database struct {
 type InfoWriteType int32
 
 const (
-	AppendPath    InfoWriteType = iota
-	UpdateMeta    InfoWriteType = iota
-	UpdateColor   InfoWriteType = iota
-	UpdateAI      InfoWriteType = iota
-	UpdateFaces   InfoWriteType = iota
-	Delete        InfoWriteType = iota
-	Index         InfoWriteType = iota
-	AddTag        InfoWriteType = iota
-	AddTagId      InfoWriteType = iota
-	AddTagIds     InfoWriteType = iota
-	RemoveTagIds  InfoWriteType = iota
-	InvertTagIds  InfoWriteType = iota
-	CompactTagIds InfoWriteType = iota
-	CommitBarrier InfoWriteType = iota
+	AppendPath       InfoWriteType = iota
+	UpdateMeta       InfoWriteType = iota
+	UpdateColor      InfoWriteType = iota
+	UpdateAI         InfoWriteType = iota
+	UpdateFaces      InfoWriteType = iota
+	Delete           InfoWriteType = iota
+	Index            InfoWriteType = iota
+	AddTag           InfoWriteType = iota
+	AddTagId         InfoWriteType = iota
+	AddTagIds        InfoWriteType = iota
+	RemoveTagIds     InfoWriteType = iota
+	InvertTagIds     InfoWriteType = iota
+	CompactTagIds    InfoWriteType = iota
+	CommitBarrier    InfoWriteType = iota
+	UpdateDerivedGeo InfoWriteType = iota
+	ClearDerivedGeo  InfoWriteType = iota
 )
 
+// DerivedGeo is a non-destructive location matched from a GPX track.
+type DerivedGeo struct {
+	Latitude     float64
+	Longitude    float64
+	Elevation    float64
+	HasElevation bool
+	TrackID      string
+	AtUnix       int64
+}
+
+// GeotagCandidate is a photo that may be matched against GPX tracks.
+type GeotagCandidate struct {
+	Id              ImageId
+	Unix            int64
+	TZOffsetMinutes int
+	HasEXIFGPS      bool
+}
+
 type InfoWrite struct {
-	Path      string
-	Id        int64
-	Embedding ai.Embedding
-	Faces     []ai.Face
-	Type      InfoWriteType
-	Ids       Ids
-	Done      chan any
+	Path       string
+	Id         int64
+	Embedding  ai.Embedding
+	Faces      []ai.Face
+	Type       InfoWriteType
+	Ids        Ids
+	Done       chan any
+	GeoTrackID string
+	Geo        *DerivedGeo
 	Info
 }
 
@@ -318,7 +340,39 @@ func (source *Database) writePendingInfosSqlite() {
 			latitude=excluded.latitude,
 			longitude=excluded.longitude,
 			created_at_unix=excluded.created_at_unix,
-			created_at_tz_offset=excluded.created_at_tz_offset;`)
+			created_at_tz_offset=excluded.created_at_tz_offset,
+			-- Clear derived matches if the capture time changed (the file was
+			-- likely replaced) or if the photo gained real EXIF GPS.
+			derived_latitude = CASE
+				WHEN (infos.created_at_unix IS NOT NULL
+					AND excluded.created_at_unix IS NOT NULL
+					AND infos.created_at_unix != excluded.created_at_unix)
+					OR (excluded.latitude IS NOT NULL AND excluded.longitude IS NOT NULL)
+				THEN NULL ELSE infos.derived_latitude END,
+			derived_longitude = CASE
+				WHEN (infos.created_at_unix IS NOT NULL
+					AND excluded.created_at_unix IS NOT NULL
+					AND infos.created_at_unix != excluded.created_at_unix)
+					OR (excluded.latitude IS NOT NULL AND excluded.longitude IS NOT NULL)
+				THEN NULL ELSE infos.derived_longitude END,
+			derived_elevation = CASE
+				WHEN (infos.created_at_unix IS NOT NULL
+					AND excluded.created_at_unix IS NOT NULL
+					AND infos.created_at_unix != excluded.created_at_unix)
+					OR (excluded.latitude IS NOT NULL AND excluded.longitude IS NOT NULL)
+				THEN NULL ELSE infos.derived_elevation END,
+			derived_gpx_track_id = CASE
+				WHEN (infos.created_at_unix IS NOT NULL
+					AND excluded.created_at_unix IS NOT NULL
+					AND infos.created_at_unix != excluded.created_at_unix)
+					OR (excluded.latitude IS NOT NULL AND excluded.longitude IS NOT NULL)
+				THEN NULL ELSE infos.derived_gpx_track_id END,
+			derived_gpx_at_unix = CASE
+				WHEN (infos.created_at_unix IS NOT NULL
+					AND excluded.created_at_unix IS NOT NULL
+					AND infos.created_at_unix != excluded.created_at_unix)
+					OR (excluded.latitude IS NOT NULL AND excluded.longitude IS NOT NULL)
+				THEN NULL ELSE infos.derived_gpx_at_unix END;`)
 	defer updateMeta.Finalize()
 
 	updateColor := conn.Prep(`
@@ -332,6 +386,36 @@ func (source *Database) writePendingInfosSqlite() {
 		ON CONFLICT(path_prefix_id, filename) DO UPDATE SET
 			color=excluded.color;`)
 	defer updateColor.Finalize()
+
+	updateDerivedGeo := conn.Prep(`
+		UPDATE infos SET
+			derived_latitude = ?,
+			derived_longitude = ?,
+			derived_elevation = ?,
+			derived_gpx_track_id = ?,
+			derived_gpx_at_unix = ?
+		WHERE id = ?;`)
+	defer updateDerivedGeo.Finalize()
+
+	clearDerivedGeoTrack := conn.Prep(`
+		UPDATE infos SET
+			derived_latitude = NULL,
+			derived_longitude = NULL,
+			derived_elevation = NULL,
+			derived_gpx_track_id = NULL,
+			derived_gpx_at_unix = NULL
+		WHERE derived_gpx_track_id = ?;`)
+	defer clearDerivedGeoTrack.Finalize()
+
+	clearDerivedGeoAll := conn.Prep(`
+		UPDATE infos SET
+			derived_latitude = NULL,
+			derived_longitude = NULL,
+			derived_elevation = NULL,
+			derived_gpx_track_id = NULL,
+			derived_gpx_at_unix = NULL
+		WHERE derived_gpx_track_id IS NOT NULL;`)
+	defer clearDerivedGeoAll.Finalize()
 
 	updateAI := conn.Prep(`
 		INSERT OR REPLACE INTO clip_emb(file_id, inv_norm, embedding)
@@ -688,6 +772,54 @@ func (source *Database) writePendingInfosSqlite() {
 				}
 				pendingUpdatedDirs.Add(dir)
 
+			case UpdateDerivedGeo:
+				if imageInfo.Geo == nil {
+					continue
+				}
+				updateDerivedGeo.BindFloat(1, imageInfo.Geo.Latitude)
+				updateDerivedGeo.BindFloat(2, imageInfo.Geo.Longitude)
+				if imageInfo.Geo.HasElevation {
+					updateDerivedGeo.BindFloat(3, imageInfo.Geo.Elevation)
+				} else {
+					updateDerivedGeo.BindNull(3)
+				}
+				updateDerivedGeo.BindText(4, imageInfo.Geo.TrackID)
+				updateDerivedGeo.BindInt64(5, imageInfo.Geo.AtUnix)
+				updateDerivedGeo.BindInt64(6, imageInfo.Id)
+
+				_, err := updateDerivedGeo.Step()
+				if err != nil {
+					log.Printf("Unable to update derived geo for %d: %s\n", imageInfo.Id, err.Error())
+					continue
+				}
+				err = updateDerivedGeo.Reset()
+				if err != nil {
+					panic(err)
+				}
+
+			case ClearDerivedGeo:
+				var err error
+				if imageInfo.GeoTrackID == "" {
+					_, err = clearDerivedGeoAll.Step()
+					if err == nil {
+						err = clearDerivedGeoAll.Reset()
+					}
+				} else {
+					clearDerivedGeoTrack.BindText(1, imageInfo.GeoTrackID)
+					_, err = clearDerivedGeoTrack.Step()
+					if err == nil {
+						err = clearDerivedGeoTrack.Reset()
+					}
+				}
+				if err != nil {
+					log.Printf("Unable to clear derived geo: %s\n", err.Error())
+				}
+				if imageInfo.Done != nil {
+					// ClearDerivedGeo callers wait for the change to be
+					// committed, so close the channel with the transaction.
+					commitBarriers = append(commitBarriers, imageInfo.Done)
+				}
+
 			case UpdateAI:
 				updateAI.BindInt64(1, int64(imageInfo.Id))
 				updateAI.BindInt64(2, int64(imageInfo.Embedding.InvNormUint16())-ai.InvNormMean)
@@ -1031,7 +1163,11 @@ func (source *Database) Get(id ImageId) (InfoResult, bool) {
 	defer source.pool.Put(conn)
 
 	stmt := conn.Prep(`
-		SELECT width, height, orientation, color, created_at, latitude, longitude
+		SELECT width, height, orientation, color, created_at,
+			CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+				THEN infos.latitude ELSE derived_latitude END,
+			CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+				THEN infos.longitude ELSE derived_longitude END
 		FROM infos
 		WHERE id == ?;`)
 	defer stmt.Reset()
@@ -1076,7 +1212,11 @@ func (source *Database) GetBatch(ids []ImageId) <-chan InfoListResult {
 		defer source.pool.Put(conn)
 
 		sql := `
-		SELECT id, width, height, orientation, color, created_at_unix, created_at_tz_offset, latitude, longitude
+		SELECT id, width, height, orientation, color, created_at_unix, created_at_tz_offset,
+			CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL
+				THEN latitude ELSE derived_latitude END,
+			CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL
+				THEN longitude ELSE derived_longitude END
 		FROM infos
 		WHERE id IN (`
 
@@ -1286,6 +1426,201 @@ func (source *Database) Write(path string, info Info, writeType InfoWriteType) e
 		Type: writeType,
 	}
 	return nil
+}
+
+// WriteDerivedGeo stores a non-destructive location matched from a GPX track.
+func (source *Database) WriteDerivedGeo(id ImageId, geo DerivedGeo) error {
+	source.pending <- &InfoWrite{
+		Id:   int64(id),
+		Type: UpdateDerivedGeo,
+		Geo:  &geo,
+	}
+	return nil
+}
+
+// ClearDerivedGeo removes matched locations. An empty trackID clears all.
+// The returned channel is closed once the change is committed.
+func (source *Database) ClearDerivedGeo(trackID string) <-chan any {
+	done := make(chan any)
+	source.pending <- &InfoWrite{
+		Type:       ClearDerivedGeo,
+		GeoTrackID: trackID,
+		Done:       done,
+	}
+	return done
+}
+
+// ListDerivedTrackIDs returns track IDs with at least one matched photo.
+func (source *Database) ListDerivedTrackIDs() ([]string, error) {
+	conn := source.pool.Get(context.TODO())
+	defer source.pool.Put(conn)
+
+	stmt := conn.Prep(`
+		SELECT DISTINCT derived_gpx_track_id
+		FROM infos
+		WHERE derived_gpx_track_id IS NOT NULL;`)
+	defer stmt.Reset()
+
+	ids := make([]string, 0)
+	for {
+		exists, err := stmt.Step()
+		if err != nil {
+			return ids, err
+		}
+		if !exists {
+			break
+		}
+		ids = append(ids, stmt.ColumnText(0))
+	}
+	return ids, nil
+}
+
+// CountDerivedByTrack returns the number of photos matched per track ID.
+func (source *Database) CountDerivedByTrack() (map[string]int, error) {
+	conn := source.pool.Get(context.TODO())
+	defer source.pool.Put(conn)
+
+	stmt := conn.Prep(`
+		SELECT derived_gpx_track_id, COUNT(*)
+		FROM infos
+		WHERE derived_gpx_track_id IS NOT NULL
+		GROUP BY derived_gpx_track_id;`)
+	defer stmt.Reset()
+
+	counts := make(map[string]int)
+	for {
+		exists, err := stmt.Step()
+		if err != nil {
+			return counts, err
+		}
+		if !exists {
+			break
+		}
+		counts[stmt.ColumnText(0)] = stmt.ColumnInt(1)
+	}
+	return counts, nil
+}
+
+// GeotagInfo describes the EXIF and derived location state of a photo.
+type GeotagInfo struct {
+	HasEXIFGPS bool
+	HasDerived bool
+	Derived    DerivedGeo
+}
+
+// GetGeotagInfo returns location information used by the download endpoint.
+func (source *Database) GetGeotagInfo(id ImageId) (GeotagInfo, bool, error) {
+	conn := source.pool.Get(context.TODO())
+	defer source.pool.Put(conn)
+
+	stmt := conn.Prep(`
+		SELECT
+			(latitude IS NOT NULL AND longitude IS NOT NULL) AS has_exif,
+			derived_latitude,
+			derived_longitude,
+			derived_elevation,
+			derived_gpx_track_id,
+			derived_gpx_at_unix
+		FROM infos
+		WHERE id == ?;`)
+	defer stmt.Reset()
+
+	stmt.BindInt64(1, int64(id))
+	exists, err := stmt.Step()
+	if err != nil {
+		return GeotagInfo{}, false, err
+	}
+	if !exists {
+		return GeotagInfo{}, false, nil
+	}
+
+	info := GeotagInfo{
+		HasEXIFGPS: stmt.ColumnInt(0) != 0,
+	}
+	info.HasDerived = stmt.ColumnType(1) != sqlite.TypeNull && stmt.ColumnType(2) != sqlite.TypeNull
+	if info.HasDerived {
+		info.Derived.Latitude = stmt.ColumnFloat(1)
+		info.Derived.Longitude = stmt.ColumnFloat(2)
+		if stmt.ColumnType(3) != sqlite.TypeNull {
+			info.Derived.Elevation = stmt.ColumnFloat(3)
+			info.Derived.HasElevation = true
+		}
+		info.Derived.TrackID = stmt.ColumnText(4)
+		if stmt.ColumnType(5) != sqlite.TypeNull {
+			info.Derived.AtUnix = stmt.ColumnInt64(5)
+		}
+	}
+	return info, true, nil
+}
+
+// ListGeotagCandidates returns photos with a capture time and without valid
+// EXIF GPS coordinates. If includeDerived is false, photos that already have
+// derived coordinates are skipped as well.
+func (source *Database) ListGeotagCandidates(dirs []string, includeDerived bool) <-chan GeotagCandidate {
+	out := make(chan GeotagCandidate, 1000)
+	go func() {
+		defer close(out)
+
+		conn := source.pool.Get(context.TODO())
+		defer source.pool.Put(conn)
+
+		sql := `
+			SELECT
+				infos.id,
+				created_at_unix,
+				COALESCE(created_at_tz_offset, 0),
+				(latitude IS NOT NULL AND longitude IS NOT NULL)
+			FROM infos
+			JOIN prefix ON prefix.id = path_prefix_id
+			WHERE created_at_unix IS NOT NULL
+				AND (latitude IS NULL OR longitude IS NULL)`
+
+		if !includeDerived {
+			sql += `
+				AND (derived_latitude IS NULL OR derived_longitude IS NULL)`
+		}
+
+		if len(dirs) > 0 {
+			sql += `
+				AND path_prefix_id IN (
+					SELECT id FROM prefix WHERE `
+			for i := range dirs {
+				sql += `str LIKE ? `
+				if i < len(dirs)-1 {
+					sql += "OR "
+				}
+			}
+			sql += `)`
+		}
+		sql += ";"
+
+		stmt := conn.Prep(sql)
+		defer stmt.Reset()
+
+		bindIndex := 1
+		for _, dir := range dirs {
+			stmt.BindText(bindIndex, dir+"%")
+			bindIndex++
+		}
+
+		for {
+			exists, err := stmt.Step()
+			if err != nil {
+				log.Printf("Error listing geotag candidates: %s\n", err.Error())
+				return
+			}
+			if !exists {
+				return
+			}
+			out <- GeotagCandidate{
+				Id:              ImageId(stmt.ColumnInt64(0)),
+				Unix:            stmt.ColumnInt64(1),
+				TZOffsetMinutes: stmt.ColumnInt(2),
+				HasEXIFGPS:      stmt.ColumnInt(3) != 0,
+			}
+		}
+	}()
+	return out
 }
 
 func (source *Database) CompactTag(id tag.Id) <-chan struct{} {
@@ -2051,7 +2386,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 		for prefixIdx := range prefixIds {
 
 			sql += `
-				SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset, latitude, longitude`
+				SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset,
+					CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+						THEN infos.latitude ELSE derived_latitude END,
+					CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+						THEN infos.longitude ELSE derived_longitude END`
 			if joinEmbeddings {
 				sql += `, inv_norm, clip_emb.embedding`
 			}
@@ -2511,7 +2850,12 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 		sql := ""
 
 		sql += `
-			SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset, latitude, longitude, inv_norm, embedding
+			SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset,
+				CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+					THEN infos.latitude ELSE derived_latitude END,
+				CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
+					THEN infos.longitude ELSE derived_longitude END,
+				inv_norm, embedding
 			FROM infos
 			LEFT JOIN clip_emb ON clip_emb.file_id = id
 		`

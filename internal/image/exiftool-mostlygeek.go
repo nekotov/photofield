@@ -17,11 +17,12 @@ import (
 var previewValueMatcher = regexp.MustCompile(`Binary data (\d+) bytes`)
 
 type ExifToolMostlyGeekLoader struct {
-	exifTool *exiftool.Pool
-	flags    []string
+	exifTool       *exiftool.Pool
+	flags          []string
+	assumeTimezone *time.Location
 }
 
-func NewExifToolMostlyGeekLoader(exifToolCount int, exifToolPath string) (*ExifToolMostlyGeekLoader, error) {
+func NewExifToolMostlyGeekLoader(exifToolCount int, exifToolPath string, assumeTimezone *time.Location) (*ExifToolMostlyGeekLoader, error) {
 	if exifToolCount <= 0 {
 		return nil, errors.New("invalid exif tool count")
 	}
@@ -33,7 +34,9 @@ func NewExifToolMostlyGeekLoader(exifToolCount int, exifToolPath string) (*ExifT
 	}
 
 	var err error
-	decoder := &ExifToolMostlyGeekLoader{}
+	decoder := &ExifToolMostlyGeekLoader{
+		assumeTimezone: assumeTimezone,
+	}
 	decoder.exifTool, err = exiftool.NewPool(
 		path,
 		exifToolCount,
@@ -85,6 +88,7 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 	imageHeight := ""
 	latitude := ""
 	longitude := ""
+	dateHasTimezone := false
 
 	// var gpsTime time.Time
 
@@ -119,9 +123,10 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 			if strings.Contains(name, "Date") || strings.Contains(name, "Time") {
 				// println(path, info.DateTime.IsZero(), name, value)
 				if info.DateTime.IsZero() {
-					t, _, _, err := parseDateTime(value)
+					t, hasTimezone, _, err := parseDateTime(value)
 					if err == nil {
 						info.DateTime = t
+						dateHasTimezone = hasTimezone
 					}
 				} else if name != "GPSDateTime" && name != "FileModifyDate" && name != "FileCreateDate" {
 					t, hasTimezone, _, err := parseDateTime(value)
@@ -129,6 +134,7 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 						if hasTimezone {
 							// Prefer time with timezone if available
 							info.DateTime = t
+							dateHasTimezone = true
 						} else {
 							// If there are two times that are more than 10 minutes apart and
 							// the first one doesn't have a timezone, it's likely that the
@@ -138,6 +144,7 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 							if d.Abs() > 10*time.Minute {
 								d = d.Truncate(time.Minute)
 								info.DateTime = info.DateTime.Add(-d).In(time.FixedZone("", int(d.Seconds())))
+								dateHasTimezone = true
 							}
 						}
 					}
@@ -152,6 +159,10 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 	}
 	if err := scanner.Err(); err != nil {
 		return tags, err
+	}
+
+	if decoder.assumeTimezone != nil && !dateHasTimezone {
+		info.DateTime = applyAssumeTimezone(info.DateTime, decoder.assumeTimezone)
 	}
 
 	if imageWidth != "" {

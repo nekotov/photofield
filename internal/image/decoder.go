@@ -22,12 +22,12 @@ type metadataLoader interface {
 	Close()
 }
 
-func NewDecoder(exifToolCount int, exifToolPath string) *Decoder {
+func NewDecoder(exifToolCount int, exifToolPath string, assumeTimezone *time.Location) *Decoder {
 	decoder := Decoder{}
-	decoder.goexifLoader = NewGoExifRwcarlsenLoader()
+	decoder.goexifLoader = NewGoExifRwcarlsenLoader(assumeTimezone)
 	if exifToolCount > 0 {
 		var err error
-		decoder.loader, err = NewExifToolMostlyGeekLoader(exifToolCount, exifToolPath)
+		decoder.loader, err = NewExifToolMostlyGeekLoader(exifToolCount, exifToolPath, assumeTimezone)
 		if err != nil {
 			log.Printf("unable to use exiftool, defaulting to goexif - no video metadata support (%v)\n", err.Error())
 			decoder.loader = decoder.goexifLoader
@@ -36,6 +36,17 @@ func NewDecoder(exifToolCount int, exifToolPath string) *Decoder {
 		decoder.loader = decoder.goexifLoader
 	}
 	return &decoder
+}
+
+// applyAssumeTimezone interprets a wall-clock time without a timezone as
+// local time in the given location.
+func applyAssumeTimezone(t time.Time, location *time.Location) time.Time {
+	if t.IsZero() || location == nil {
+		return t
+	}
+	year, month, day := t.Date()
+	hour, minute, second := t.Clock()
+	return time.Date(year, month, day, hour, minute, second, t.Nanosecond(), location)
 }
 
 func (decoder *Decoder) Close() {

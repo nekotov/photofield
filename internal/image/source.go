@@ -112,6 +112,7 @@ type Config struct {
 	ExifToolPath string `json:"exif_tool_path"`
 
 	ExifToolCount        int    `json:"exif_tool_count"`
+	AssumeTimezone       string `json:"assume_timezone"`
 	SkipLoadInfo         bool   `json:"skip_load_info"`
 	SkipCollectionCounts bool   `json:"skip_collection_counts"`
 	ConcurrentMetaLoads  int    `json:"concurrent_meta_loads"`
@@ -132,6 +133,19 @@ type Config struct {
 
 type FileConfig struct {
 	Extensions []string `json:"extensions"`
+}
+
+// AssumeTimezoneLocation parses media.assume_timezone.
+func (config Config) AssumeTimezoneLocation() *time.Location {
+	if config.AssumeTimezone == "" {
+		return nil
+	}
+	location, err := time.LoadLocation(config.AssumeTimezone)
+	if err != nil {
+		log.Printf("invalid media.assume_timezone %q: %v", config.AssumeTimezone, err)
+		return nil
+	}
+	return location
 }
 
 type Source struct {
@@ -214,7 +228,11 @@ func NewSource(config Config, migrations embed.FS, geo *geo.Geo) *Source {
 
 	// Create decoder with configured exiftool path
 	source.ExifToolPath = exifToolPath
-	source.decoder = NewDecoder(config.ExifToolCount, exifToolPath)
+	assumeTimezone := config.AssumeTimezoneLocation()
+	if assumeTimezone != nil {
+		log.Printf("assuming timezone %s for photos without EXIF timezone", config.AssumeTimezone)
+	}
+	source.decoder = NewDecoder(config.ExifToolCount, exifToolPath, assumeTimezone)
 
 	env := SourceEnvironment{
 		SourceTypes:  config.SourceTypes,

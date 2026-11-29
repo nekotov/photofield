@@ -50,3 +50,7 @@ media:
   # coordinates into downloaded copies. It is included in the official
   # Docker image.
   exif_tool_count: 4
+
+  # Optional: assume this timezone for photos whose EXIF timestamp has no
+  # timezone. This affects both display and matching.
+  # assume_timezone: Europe/Amsterdam

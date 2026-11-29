@@ -95,6 +95,20 @@ geotag:
   # photo_timezone: UTC
 ```
 
+`geotag.photo_timezone` affects matching only. To also fix the displayed
+capture time for photos whose EXIF has no timezone, set a default timezone
+under media:
+
+```yaml
+media:
+  assume_timezone: Europe/Amsterdam
+```
+
+This interprets missing-timezone timestamps as local time in that zone,
+without modifying the originals. Photos that do carry an EXIF timezone keep
+their own timezone. Existing photos need a forced metadata reindex after
+changing this setting.
+
 ## Downloading with GPS EXIF
 
 The photo context menu has a **Download** action. When a photo has coordinates

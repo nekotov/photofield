@@ -159,6 +159,14 @@ media:
   # Number of exiftool instances to run concurrently for metadata extraction
   exif_tool_count: 4
 
+  # Timezone to assume for photos whose EXIF timestamps do not include a
+  # timezone. Leave empty to treat those timestamps as UTC.
+  #
+  # This affects both the displayed date/time and GPX matching.
+  # Example: Europe/Amsterdam
+  #
+  # assume_timezone: Europe/Amsterdam
+
   # Set to true to not extract any metadata or colors from photos
   skip_load_info: false
 

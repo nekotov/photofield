@@ -5,14 +5,19 @@ import (
 	"io"
 	"os"
 	"photofield/internal/tag"
+	"time"
 
 	"github.com/rwcarlsen/goexif/exif"
 )
 
-type GoExifRwcarlsenLoader struct{}
+type GoExifRwcarlsenLoader struct {
+	assumeTimezone *time.Location
+}
 
-func NewGoExifRwcarlsenLoader() *GoExifRwcarlsenLoader {
-	return &GoExifRwcarlsenLoader{}
+func NewGoExifRwcarlsenLoader(assumeTimezone *time.Location) *GoExifRwcarlsenLoader {
+	return &GoExifRwcarlsenLoader{
+		assumeTimezone: assumeTimezone,
+	}
 }
 
 func getOrientationFromExif(x *exif.Exif) string {
@@ -42,6 +47,9 @@ func (decoder *GoExifRwcarlsenLoader) DecodeInfoReader(r io.ReadSeeker, info *In
 	x, err := exif.Decode(r)
 	if err == nil {
 		info.DateTime, _ = x.DateTime()
+		if decoder.assumeTimezone != nil && info.DateTime.Location() == time.Local {
+			info.DateTime = applyAssumeTimezone(info.DateTime, decoder.assumeTimezone)
+		}
 	}
 
 	orientation := parseOrientation(getOrientationFromExif(x))

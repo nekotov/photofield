@@ -1,7 +1,7 @@
-# GPX Geotagging Example
+# Track Geotagging Example
 
 This example runs Photofield with a read-only photo mount and a writable data
-directory for configuration, cache databases, and GPX tracks.
+directory for configuration, cache databases, and track files.
 
 ## Setup
 
@@ -21,9 +21,9 @@ directory for configuration, cache databases, and GPX tracks.
    docker compose up -d
    ```
 
-4. Open <http://localhost:8080>, open the **GPX Tracks** dialog from the
-   toolbar, and upload a `.gpx` file. Alternatively, copy `.gpx` files into
-   `photofield-data/gpx/`.
+4. Open <http://localhost:8080>, open the **Location Tracks** dialog from the
+   toolbar, and upload a `.gpx`, `.kml`, `.kmz`, or `.geojson` file.
+   Alternatively, copy track files into `photofield-data/gpx/`.
 
 5. Click **Match all** (or **Match** next to a track). Photos without EXIF GPS
    whose timestamps fall inside the track are shown on the map and in the
@@ -38,5 +38,6 @@ directory for configuration, cache databases, and GPX tracks.
   database.
 - If your camera does not record a timezone, set `geotag.photo_timezone` to
   the timezone where the photos were taken if `auto` inference is ambiguous.
-- Tracks without `<time>` elements are stored and shown but cannot be matched.
+- Tracks without timestamps (KML `LineString`, plain GeoJSON) are stored and
+  shown but cannot be matched.
 - Deleting a track removes its matched coordinates from the cache database.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"io"
 	"log"
@@ -88,12 +89,28 @@ func (*Api) PostGeotagTracks(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
-	if strings.TrimSpace(data.Filename) == "" || data.Content == "" {
-		problem(w, r, http.StatusBadRequest, "filename and content are required")
+	if strings.TrimSpace(data.Filename) == "" {
+		problem(w, r, http.StatusBadRequest, "filename is required")
 		return
 	}
 
-	track, created, err := globalGeotag.Store.Upload(data.Filename, []byte(data.Content))
+	var content []byte
+	switch {
+	case data.ContentBase64 != nil && strings.TrimSpace(*data.ContentBase64) != "":
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(*data.ContentBase64))
+		if err != nil {
+			problem(w, r, http.StatusBadRequest, "invalid content_base64: "+err.Error())
+			return
+		}
+		content = decoded
+	case data.Content != nil && *data.Content != "":
+		content = []byte(*data.Content)
+	default:
+		problem(w, r, http.StatusBadRequest, "content or content_base64 is required")
+		return
+	}
+
+	track, created, err := globalGeotag.Store.Upload(data.Filename, content)
 	if err != nil {
 		problem(w, r, http.StatusBadRequest, err.Error())
 		return

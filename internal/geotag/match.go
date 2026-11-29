@@ -43,7 +43,7 @@ type trackMatcher struct {
 	offsetMinutes int
 }
 
-// Matcher matches photos to GPX tracks by timestamp.
+// Matcher matches photos to location tracks by timestamp.
 type Matcher struct {
 	tracks   []*trackMatcher
 	maxGap   time.Duration

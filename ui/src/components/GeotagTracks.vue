@@ -1,8 +1,9 @@
 <template>
   <div class="geotag-tracks">
     <p class="hint">
-      GPX tracks are stored separately from your photos. Matching only writes
-      derived coordinates to the cache database and never modifies originals.
+      Location tracks (GPX, KML, KMZ, or GeoJSON) are stored separately from
+      your photos. Matching only writes derived coordinates to the cache
+      database and never modifies originals.
     </p>
     <p v-if="exifWrite === false" class="warning">
       ExifTool is not available. Downloads will fall back to the original
@@ -13,7 +14,7 @@
       <input
         ref="fileInput"
         type="file"
-        accept=".gpx,application/gpx+xml"
+        accept=".gpx,.kml,.kmz,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"
         @change="onFile"
       />
       <ui-button
@@ -43,7 +44,8 @@
     </div>
 
     <div v-if="!tracks?.length" class="empty">
-      No GPX tracks yet. Drop a <code>.gpx</code> file into the configured
+      No tracks yet. Drop a <code>.gpx</code>, <code>.kml</code>,
+      <code>.kmz</code>, or <code>.geojson</code> file into the configured
       directory or upload one above.
     </div>
 
@@ -113,13 +115,24 @@ function onFile(event) {
   error.value = "";
 }
 
+async function fileToBase64(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, offset + chunkSize);
+    binary += String.fromCharCode.apply(null, chunk);
+  }
+  return btoa(binary);
+}
+
 async function upload() {
   if (!selectedFile.value) return;
   uploading.value = true;
   error.value = "";
   message.value = "";
   try {
-    const content = await selectedFile.value.text();
+    const content = await fileToBase64(selectedFile.value);
     const track = await uploadGeotagTrack(selectedFile.value.name, content);
     selectedFile.value = null;
     if (fileInput.value) fileInput.value.value = "";

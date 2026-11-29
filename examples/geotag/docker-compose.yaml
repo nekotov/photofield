@@ -1,23 +1,23 @@
 services:
   photofield:
     # Use the published image, or replace this with `build: /path/to/photofield`
-    # while developing the GPX feature locally.
+    # while developing the track geotagging feature locally.
     image: ghcr.io/smilyorg/photofield:latest
     container_name: photofield
     restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
-      # Configuration, cache databases, and GPX tracks live here.
+      # Configuration, cache databases, and track files live here.
       PHOTOFIELD_DATA_DIR: /app/data
     volumes:
       # Original photos are mounted read-only. Photofield never writes to
-      # them, including when matching GPX tracks or downloading copies with
+      # them, including when matching location tracks or downloading copies with
       # embedded GPS metadata.
       - /path/to/your/photos:/app/photos:ro
 
       # Persistent application data:
       #   ./photofield-data/configuration.yaml
-      #   ./photofield-data/gpx/*.gpx
+      #   ./photofield-data/gpx/*.gpx (also .kml, .kmz, .geojson)
       #   ./photofield-data/photofield.cache.db
       - ./photofield-data:/app/data

@@ -19,6 +19,24 @@ func TestGeotagDefaults(t *testing.T) {
 	if defaults.Geotag.Dir != "gpx" {
 		t.Errorf("default geotag.dir = %q, want gpx", defaults.Geotag.Dir)
 	}
+	foundARW := false
+	for _, extension := range defaults.Media.Images.Extensions {
+		if extension == ".arw" {
+			foundARW = true
+		}
+	}
+	if !foundARW {
+		t.Error("default images.extensions does not include .arw")
+	}
+	foundPreview := false
+	for _, generator := range defaults.Media.Thumbnail.Generators {
+		if generator.Type == image.SourceTypeExifTool {
+			foundPreview = true
+		}
+	}
+	if !foundPreview {
+		t.Error("default thumbnail generators do not include the ExifTool preview source")
+	}
 	if defaults.Geotag.MaxTimeGap != "15m" {
 		t.Errorf("default geotag.max_time_gap = %q", defaults.Geotag.MaxTimeGap)
 	}

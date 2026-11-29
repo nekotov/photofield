@@ -100,20 +100,20 @@ geo:
     # name_col: NAME_LONG # Natural Earth countries 
 
 geotag:
-  # Non-destructive GPX track based geotagging.
+  # Non-destructive location-track geotagging.
   #
-  # Photos are never modified. GPX tracks are stored separately from the
+  # Photos are never modified. Track files are stored separately from the
   # originals and matched coordinates are kept in the cache database. The
   # Download action creates a temporary copy with GPS EXIF metadata embedded
   # using exiftool.
   #
-  # Enable GPX track import and matching.
+  # Enable location track import (GPX, KML, KMZ, GeoJSON) and matching.
   #
   # enable: true
 
-  # Directory containing .gpx files. Relative paths are relative to the
-  # data directory (PHOTOFIELD_DATA_DIR). Files can be dropped here
-  # directly or uploaded through the UI/API.
+  # Directory containing .gpx, .kml, .kmz, or .geojson track files.
+  # Relative paths are relative to the data directory (PHOTOFIELD_DATA_DIR).
+  # Files can be dropped here directly or uploaded through the UI/API.
   #
   dir: gpx
 
@@ -181,7 +181,7 @@ media:
     
   # File extensions to index on the file system
   extensions: [
-    ".jpg", ".jpeg", ".png", ".avif", ".bmp", ".pam", ".ppm", ".jxl", ".exr", ".cr2", ".dng", ".heic", ".heif", ".gif",
+    ".jpg", ".jpeg", ".png", ".avif", ".bmp", ".pam", ".ppm", ".jxl", ".exr", ".cr2", ".dng", ".arw", ".heic", ".heif", ".gif",
     ".mp4", ".mov",
   ]
 
@@ -191,7 +191,7 @@ media:
   date_formats: ["20060201_150405"]
   images:
     # Extensions to use to understand a file to be an image
-    extensions: [".jpg", ".jpeg", ".png", ".avif", ".bmp", ".pam", ".ppm", ".jxl", ".exr", ".cr2", ".dng", ".heic", ".heif", ".gif"]
+    extensions: [".jpg", ".jpeg", ".png", ".avif", ".bmp", ".pam", ".ppm", ".jxl", ".exr", ".cr2", ".dng", ".arw", ".heic", ".heif", ".gif"]
 
   videos:
     extensions: [".mp4", ".mov"]
@@ -265,6 +265,13 @@ media:
   #   fit: The aspect ratio fit to use while resizing
   #   path: Path to the FFmpeg binary, uses the one in PATH if not set
   #
+  # EXIFTOOL - embedded JPEG previews via ExifTool
+  #   tag: EXIF tag containing the preview, defaults to PreviewImage
+  #        (falls back to JpgFromRaw, ThumbnailImage, and OtherImage)
+  #   extensions: Raw file extensions that should use embedded previews
+  #   width, height: Dimensions to resize the preview to for thumbnails
+  #   fit: The aspect ratio fit to use while resizing
+  #
   source_types:
     sqlite:
       path: photofield.thumbs.db
@@ -297,6 +304,14 @@ media:
       cost:
         time_per_original_megapixel: 220ms
 
+    # Embedded previews from raw formats via ExifTool.
+    # This lets formats such as Sony ARW display in the gallery even when
+    # FFmpeg cannot decode the raw data.
+    exiftool:
+      fit: "INSIDE"
+      cost:
+        time: 100ms
+
     djpeg:
       extensions: [".jpg", ".jpeg"]
 
@@ -307,7 +322,13 @@ media:
     
     # Embedded JPEG thumbnails
     - type: goexif
-    
+
+    # Embedded previews for raw formats that FFmpeg cannot decode,
+    # such as Sony ARW
+    - type: exiftool
+      tag: PreviewImage
+      extensions: [".arw", ".cr2", ".dng", ".nef", ".raf", ".orf", ".rw2", ".pef", ".srw"]
+
     # Native image decoding
     - type: image
 
@@ -484,6 +505,13 @@ media:
     # If a thumbnail is not found among the sources above,
     # it is generated with the first working generator.
     generators:
+
+      # Embedded raw previews via ExifTool (e.g. Sony ARW)
+      - type: exiftool
+        tag: PreviewImage
+        width: 256
+        height: 256
+        extensions: [".arw", ".cr2", ".dng", ".nef", ".raf", ".orf", ".rw2", ".pef", ".srw"]
 
       # libjpeg-turbo decoding (resized to 256px x 256px)
       - type: djpeg

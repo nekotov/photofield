@@ -1,7 +1,7 @@
-# GPX Geotagging
+# Track Geotagging
 
-Photofield can import GPX tracks and use them to add location data to photos
-that do not have GPS EXIF metadata. The feature is **non-destructive**:
+Photofield can import GPX, KML, KMZ, and GeoJSON tracks and use them to add
+location data to photos that do not have GPS EXIF metadata. The feature is **non-destructive**:
 original photos are never modified, and no files are written into photo
 collections.
 
@@ -17,8 +17,8 @@ Enable the feature in `configuration.yaml`:
 geotag:
   enable: true
 
-  # GPX files are stored here. Relative paths are relative to the
-  # PHOTOFIELD_DATA_DIR.
+  # Track files (GPX, KML, KMZ, GeoJSON) are stored here. Relative paths
+  # are relative to the PHOTOFIELD_DATA_DIR.
   dir: gpx
 
   # Match new uploads automatically. Manual matching is always available.
@@ -33,7 +33,7 @@ geotag:
   # Timezone for photos without an EXIF timezone.
   photo_timezone: auto
 
-  # Maximum GPX upload size.
+  # Maximum track file upload size.
   max_upload_size: 64Mi
 ```
 
@@ -45,9 +45,21 @@ configuration example.
 
 You can either:
 
-- upload a `.gpx` file from the **GPX Tracks** dialog in the toolbar, or
-- copy `.gpx` files into the configured directory
+- upload a `.gpx`, `.kml`, `.kmz`, or `.geojson` file from the
+  **Location Tracks** dialog in the toolbar, or
+- copy track files into the configured directory
   (`<data dir>/gpx` by default).
+
+Supported formats:
+
+- **GPX** — tracks and routes; uses `<time>` for matching.
+- **KML** — `LineString` and `gx:Track` geometries. `gx:Track` times are used
+  for matching; `LineString` points without times are displayed but not
+  matched.
+- **KMZ** — a zipped KML document; the `doc.kml` file is preferred.
+- **GeoJSON** — `LineString` and `MultiLineString` features. Times are read
+  from `properties.coordinateProperties.times` or `properties.times` when
+  present.
 
 Track IDs are content hashes, so uploading the same track twice does not
 create duplicates. Tracks are drawn as blue lines in the Map layout.
@@ -67,7 +79,7 @@ Photos whose capture time is unknown are not matched.
 
 ### Timezones
 
-GPX timestamps are expected to be UTC, while many cameras store local
+Track timestamps are expected to be UTC, while many cameras store local
 wall-clock time without a timezone. The default `photo_timezone: auto` tries to infer one offset per
 track by finding the offset that places the most photos inside the track. This
 is usually correct for a trip, but ambiguous for very short tracks or a single
@@ -86,7 +98,7 @@ geotag:
 ## Downloading with GPS EXIF
 
 The photo context menu has a **Download** action. When a photo has coordinates
-matched from a GPX track and no EXIF GPS, Photofield creates a temporary copy
+matched from a location track and no EXIF GPS, Photofield creates a temporary copy
 with GPS EXIF tags using ExifTool and serves that copy as an attachment. The
 original is only read.
 
@@ -99,14 +111,28 @@ original is only read.
 ExifTool is included in the official Docker image. See
 [dependencies](../dependencies) for installing it manually.
 
+## Sony ARW and Other Raw Formats
+
+Sony ARW files are indexed by default. FFmpeg cannot decode Sony's raw
+compression, so Photofield uses ExifTool to extract the embedded preview image
+for thumbnails and rendering. This is preview-resolution, not a full raw
+demosaic, but it makes ARW files browsable and their metadata/geotags usable.
+
+ExifTool can also embed GPS coordinates into a downloaded ARW copy without
+modifying the original file. Other raw formats that expose an embedded preview
+(for example CR2, DNG, NEF, RAF, ORF, RW2, PEF) use the same mechanism when
+added to `media.extensions` and `media.images.extensions`.
+
 ## Deleting Tracks
 
-Deleting a track removes its GPX file and clears coordinates matched from it.
+Deleting a track removes its track file and clears coordinates matched from it.
 The original photos are untouched.
 
 ## Limitations
 
-- Tracks without `<time>` elements cannot be matched.
+- Tracks without timestamps (KML `LineString`, plain GeoJSON) cannot be matched.
+- Some GeoJSON producers emit timestamps in non-standard properties; only
+  `coordinateProperties.times` and `times`/`timestamps` are recognized.
 - Matching depends on a reasonably accurate camera clock.
 - Automatic timezone inference can be ambiguous; use an explicit timezone when
   needed.

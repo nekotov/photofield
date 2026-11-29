@@ -8,13 +8,14 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// Point is a single GPX track/route point.
+// Point is a single track point.
 type Point struct {
 	Time         time.Time
 	HasTime      bool
@@ -24,14 +25,14 @@ type Point struct {
 	HasElevation bool
 }
 
-// Segment is a contiguous sequence of GPX points. Segments are never
+// Segment is a contiguous sequence of track points. Segments are never
 // interpolated across, since a gap between them usually means a break in
 // recording rather than travel.
 type Segment struct {
 	Points []Point
 }
 
-// Track is a parsed GPX track or route.
+// Track is a parsed location track.
 type Track struct {
 	ID          string
 	Filename    string
@@ -146,15 +147,11 @@ func ParseGPX(content []byte, filename, path string) (*Track, error) {
 		description = document.Desc
 	}
 	track := &Track{
-		ID:           TrackID(content),
-		Filename:     filename,
-		Path:         path,
-		Name:         strings.TrimSpace(name),
-		Description:  strings.TrimSpace(description),
-		MinLatitude:  math.Inf(1),
-		MinLongitude: math.Inf(1),
-		MaxLatitude:  math.Inf(-1),
-		MaxLongitude: math.Inf(-1),
+		ID:          TrackID(content),
+		Filename:    filename,
+		Path:        path,
+		Name:        strings.TrimSpace(name),
+		Description: strings.TrimSpace(description),
 	}
 
 	for _, gpxTrack := range document.Tracks {
@@ -165,7 +162,7 @@ func ParseGPX(content []byte, filename, path string) (*Track, error) {
 			track.Description = strings.TrimSpace(gpxTrack.Desc)
 		}
 		for _, gpxSegment := range gpxTrack.Segments {
-			segment := parseSegment(gpxSegment.Points, track)
+			segment := parseSegment(gpxSegment.Points)
 			if len(segment.Points) > 0 {
 				track.Segments = append(track.Segments, segment)
 			}
@@ -179,38 +176,20 @@ func ParseGPX(content []byte, filename, path string) (*Track, error) {
 		if track.Description == "" {
 			track.Description = strings.TrimSpace(gpxRoute.Desc)
 		}
-		segment := parseSegment(gpxRoute.Points, track)
+		segment := parseSegment(gpxRoute.Points)
 		if len(segment.Points) > 0 {
 			track.Segments = append(track.Segments, segment)
 		}
 	}
 
+	finalizeTrack(track)
 	if track.PointCount == 0 {
 		return nil, fmt.Errorf("GPX contains no valid points")
-	}
-	if !track.Start.IsZero() {
-		// Ensure the range is consistent even if points were not ordered.
-		for _, segment := range track.Segments {
-			for _, point := range segment.Points {
-				if !point.HasTime {
-					continue
-				}
-				if track.Start.IsZero() || point.Time.Before(track.Start) {
-					track.Start = point.Time
-				}
-				if track.End.IsZero() || point.Time.After(track.End) {
-					track.End = point.Time
-				}
-			}
-		}
-	}
-	if track.Name == "" {
-		track.Name = strings.TrimSuffix(filename, ".gpx")
 	}
 	return track, nil
 }
 
-func parseSegment(gpxPoints []gpxPoint, track *Track) Segment {
+func parseSegment(gpxPoints []gpxPoint) Segment {
 	segment := Segment{
 		Points: make([]Point, 0, len(gpxPoints)),
 	}
@@ -220,33 +199,57 @@ func parseSegment(gpxPoints []gpxPoint, track *Track) Segment {
 			continue
 		}
 		segment.Points = append(segment.Points, point)
-		track.PointCount++
-
-		if point.Latitude < track.MinLatitude {
-			track.MinLatitude = point.Latitude
-		}
-		if point.Latitude > track.MaxLatitude {
-			track.MaxLatitude = point.Latitude
-		}
-		if point.Longitude < track.MinLongitude {
-			track.MinLongitude = point.Longitude
-		}
-		if point.Longitude > track.MaxLongitude {
-			track.MaxLongitude = point.Longitude
-		}
-
-		if !point.HasTime {
-			continue
-		}
-		track.TimedPointCount++
-		if track.Start.IsZero() || point.Time.Before(track.Start) {
-			track.Start = point.Time
-		}
-		if track.End.IsZero() || point.Time.After(track.End) {
-			track.End = point.Time
-		}
 	}
 	return segment
+}
+
+// finalizeTrack computes point counts, bounds, and the time range from the
+// parsed segments.
+func finalizeTrack(track *Track) {
+	track.PointCount = 0
+	track.TimedPointCount = 0
+	track.Start = time.Time{}
+	track.End = time.Time{}
+	track.MinLatitude = math.Inf(1)
+	track.MinLongitude = math.Inf(1)
+	track.MaxLatitude = math.Inf(-1)
+	track.MaxLongitude = math.Inf(-1)
+
+	for _, segment := range track.Segments {
+		for _, point := range segment.Points {
+			track.PointCount++
+			if point.Latitude < track.MinLatitude {
+				track.MinLatitude = point.Latitude
+			}
+			if point.Latitude > track.MaxLatitude {
+				track.MaxLatitude = point.Latitude
+			}
+			if point.Longitude < track.MinLongitude {
+				track.MinLongitude = point.Longitude
+			}
+			if point.Longitude > track.MaxLongitude {
+				track.MaxLongitude = point.Longitude
+			}
+			if !point.HasTime {
+				continue
+			}
+			track.TimedPointCount++
+			if track.Start.IsZero() || point.Time.Before(track.Start) {
+				track.Start = point.Time
+			}
+			if track.End.IsZero() || point.Time.After(track.End) {
+				track.End = point.Time
+			}
+		}
+	}
+
+	if track.Name == "" {
+		name := filepath.Base(track.Filename)
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+		if name != "" {
+			track.Name = name
+		}
+	}
 }
 
 func parsePoint(gpxPoint gpxPoint) (Point, bool) {
@@ -301,8 +304,40 @@ func TrackID(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ReadGPX reads and parses a GPX file, enforcing the configured maximum size.
-func ReadGPX(reader io.Reader, limit int64, filename, path string) (*Track, error) {
+// TrackExtensions lists the supported track file extensions.
+var TrackExtensions = []string{".gpx", ".kml", ".kmz", ".geojson", ".json"}
+
+// IsTrackFile reports whether filename has a supported track extension.
+func IsTrackFile(filename string) bool {
+	ext := strings.ToLower(filepath.Ext(filename))
+	for _, supported := range TrackExtensions {
+		if ext == supported {
+			return true
+		}
+	}
+	return false
+}
+
+// ParseTrack parses a supported track file based on its extension.
+func ParseTrack(content []byte, filename, path string) (*Track, error) {
+	ext := strings.ToLower(filepath.Ext(filename))
+	switch ext {
+	case ".gpx":
+		return ParseGPX(content, filename, path)
+	case ".kml":
+		return ParseKML(content, filename, path)
+	case ".kmz":
+		return ParseKMZ(content, filename, path)
+	case ".geojson", ".json":
+		return ParseGeoJSON(content, filename, path)
+	default:
+		return nil, fmt.Errorf("unsupported track file extension %q", ext)
+	}
+}
+
+// ReadTrack reads and parses a track file, enforcing the configured maximum
+// size.
+func ReadTrack(reader io.Reader, limit int64, filename, path string) (*Track, error) {
 	if limit <= 0 {
 		limit = defaultMaxUpload
 	}
@@ -314,14 +349,14 @@ func ReadGPX(reader io.Reader, limit int64, filename, path string) (*Track, erro
 		return nil, err
 	}
 	if int64(len(content)) > limit {
-		return nil, fmt.Errorf("GPX file exceeds maximum size of %d bytes", limit)
+		return nil, fmt.Errorf("track file exceeds maximum size of %d bytes", limit)
 	}
-	track, err := ParseGPX(content, filename, path)
+	track, err := ParseTrack(content, filename, path)
 	if err != nil {
 		return nil, err
 	}
 	if track.PointCount > maxTrackPointCount {
-		return nil, fmt.Errorf("GPX contains too many points (%d, maximum %d)", track.PointCount, maxTrackPointCount)
+		return nil, fmt.Errorf("track contains too many points (%d, maximum %d)", track.PointCount, maxTrackPointCount)
 	}
 	return track, nil
 }

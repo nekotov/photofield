@@ -243,7 +243,7 @@ type GeotagTrack struct {
 	End         *time.Time    `json:"end,omitempty"`
 	Filename    string        `json:"filename"`
 
-	// Stable content hash of the GPX file.
+	// Stable content hash of the track file.
 	Id              string     `json:"id"`
 	MatchedCount    int        `json:"matched_count"`
 	Name            *string    `json:"name,omitempty"`
@@ -260,9 +260,12 @@ type GeotagTrackPoints struct {
 
 // GeotagTrackUpload defines model for GeotagTrackUpload.
 type GeotagTrackUpload struct {
-	// Raw GPX XML.
-	Content  string `json:"content"`
-	Filename string `json:"filename"`
+	// Raw text content for GPX, KML, or GeoJSON uploads.
+	Content *string `json:"content,omitempty"`
+
+	// Base64-encoded file content. Use this for binary formats such as KMZ.
+	ContentBase64 *string `json:"content_base64,omitempty"`
+	Filename      string  `json:"filename"`
 }
 
 // GeotagTracks defines model for GeotagTracks.

@@ -17,7 +17,7 @@ type cachedTrack struct {
 	track   *Track
 }
 
-// Store manages GPX files on disk. The files are the source of truth; the
+// Store manages track files on disk. The files are the source of truth; the
 // in-memory track list is just a cache and can always be rebuilt by Scan.
 type Store struct {
 	config Config
@@ -29,7 +29,7 @@ type Store struct {
 	cache  map[string]cachedTrack
 }
 
-// NewStore creates a GPX store rooted at the configured directory.
+// NewStore creates a track store rooted at the configured directory.
 func NewStore(config Config, dataDir string) *Store {
 	return &Store{
 		config: config,
@@ -39,12 +39,12 @@ func NewStore(config Config, dataDir string) *Store {
 	}
 }
 
-// Dir returns the absolute or data-dir-relative GPX directory.
+// Dir returns the absolute or data-dir-relative track directory.
 func (s *Store) Dir() string {
 	return s.dir
 }
 
-// Scan rescans the GPX directory and replaces the in-memory track list.
+// Scan rescans the track directory and replaces the in-memory track list.
 func (s *Store) Scan() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -57,7 +57,7 @@ func (s *Store) scanLocked() error {
 	}
 
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
-		return fmt.Errorf("unable to create GPX directory %s: %w", s.dir, err)
+		return fmt.Errorf("unable to create track directory %s: %w", s.dir, err)
 	}
 
 	limit := s.config.MaxUploadSizeBytes()
@@ -87,7 +87,7 @@ func (s *Store) scanLocked() error {
 			}
 			return nil
 		}
-		if !strings.EqualFold(filepath.Ext(entry.Name()), ".gpx") {
+		if !IsTrackFile(entry.Name()) {
 			return nil
 		}
 		info, err := entry.Info()
@@ -170,7 +170,7 @@ func readTrackFile(path, filename string, limit int64) (*Track, error) {
 		return nil, err
 	}
 	defer file.Close()
-	return ReadGPX(file, limit, filename, path)
+	return ReadTrack(file, limit, filename, path)
 }
 
 // Tracks returns the currently loaded tracks sorted by start time.
@@ -202,7 +202,7 @@ func (s *Store) TrackIDs() []string {
 	return ids
 }
 
-// Upload validates and stores a GPX upload. It returns the parsed track and
+// Upload validates and stores a track upload. It returns the parsed track and
 // whether it was newly created. Uploads never overwrite an existing file with
 // different content.
 func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
@@ -210,15 +210,15 @@ func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
 		return nil, false, fmt.Errorf("geotagging is disabled")
 	}
 	if int64(len(content)) > s.config.MaxUploadSizeBytes() {
-		return nil, false, fmt.Errorf("GPX file exceeds maximum size of %d bytes", s.config.MaxUploadSizeBytes())
+		return nil, false, fmt.Errorf("track file exceeds maximum size of %d bytes", s.config.MaxUploadSizeBytes())
 	}
 
-	track, err := ParseGPX(content, filepath.Base(filename), "")
+	track, err := ParseTrack(content, filepath.Base(filename), "")
 	if err != nil {
 		return nil, false, err
 	}
 	if track.PointCount > maxTrackPointCount {
-		return nil, false, fmt.Errorf("GPX contains too many points (%d, maximum %d)", track.PointCount, maxTrackPointCount)
+		return nil, false, fmt.Errorf("track contains too many points (%d, maximum %d)", track.PointCount, maxTrackPointCount)
 	}
 
 	if existing, ok := s.Track(track.ID); ok {
@@ -235,7 +235,7 @@ func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
 	}
 
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
-		return nil, false, fmt.Errorf("unable to create GPX directory %s: %w", s.dir, err)
+		return nil, false, fmt.Errorf("unable to create track directory %s: %w", s.dir, err)
 	}
 
 	target, err := s.uniquePath(track, filename)
@@ -243,9 +243,9 @@ func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
 		return nil, false, err
 	}
 
-	temp, err := os.CreateTemp(s.dir, ".upload-*.gpx")
+	temp, err := os.CreateTemp(s.dir, ".upload-*.tmp")
 	if err != nil {
-		return nil, false, fmt.Errorf("unable to create temporary GPX file: %w", err)
+		return nil, false, fmt.Errorf("unable to create temporary track file: %w", err)
 	}
 	tempPath := temp.Name()
 	cleanup := func() {
@@ -254,19 +254,19 @@ func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
 	}
 	if _, err := temp.Write(content); err != nil {
 		cleanup()
-		return nil, false, fmt.Errorf("unable to write GPX file: %w", err)
+		return nil, false, fmt.Errorf("unable to write track file: %w", err)
 	}
 	if err := temp.Close(); err != nil {
 		os.Remove(tempPath)
-		return nil, false, fmt.Errorf("unable to close GPX file: %w", err)
+		return nil, false, fmt.Errorf("unable to close track file: %w", err)
 	}
 	if err := os.Chmod(tempPath, 0o644); err != nil {
 		os.Remove(tempPath)
-		return nil, false, fmt.Errorf("unable to set GPX permissions: %w", err)
+		return nil, false, fmt.Errorf("unable to set track permissions: %w", err)
 	}
 	if err := os.Rename(tempPath, target); err != nil {
 		os.Remove(tempPath)
-		return nil, false, fmt.Errorf("unable to store GPX file: %w", err)
+		return nil, false, fmt.Errorf("unable to store track file: %w", err)
 	}
 
 	if err := s.scanLocked(); err != nil {
@@ -280,8 +280,11 @@ func (s *Store) Upload(filename string, content []byte) (*Track, bool, error) {
 
 func (s *Store) uniquePath(track *Track, filename string) (string, error) {
 	base := filepath.Base(filename)
-	ext := filepath.Ext(base)
-	stem := sanitizeStem(strings.TrimSuffix(base, ext))
+	ext := strings.ToLower(filepath.Ext(base))
+	if !IsTrackFile("track" + ext) {
+		ext = ".gpx"
+	}
+	stem := sanitizeStem(strings.TrimSuffix(base, filepath.Ext(base)))
 	if stem == "" {
 		stem = "track"
 	}
@@ -289,7 +292,7 @@ func (s *Store) uniquePath(track *Track, filename string) (string, error) {
 	if len(hashSuffix) > 8 {
 		hashSuffix = hashSuffix[:8]
 	}
-	name := fmt.Sprintf("%s-%s.gpx", stem, hashSuffix)
+	name := fmt.Sprintf("%s-%s%s", stem, hashSuffix, ext)
 	path := filepath.Join(s.dir, name)
 	if _, err := os.Stat(path); err != nil {
 		if os.IsNotExist(err) {
@@ -300,12 +303,12 @@ func (s *Store) uniquePath(track *Track, filename string) (string, error) {
 	// The same content normally deduplicates above. If a different file
 	// somehow occupies the name, add a numeric suffix.
 	for i := 2; i < 1000; i++ {
-		candidate := filepath.Join(s.dir, fmt.Sprintf("%s-%s-%d.gpx", stem, hashSuffix, i))
+		candidate := filepath.Join(s.dir, fmt.Sprintf("%s-%s-%d%s", stem, hashSuffix, i, ext))
 		if _, err := os.Stat(candidate); os.IsNotExist(err) {
 			return candidate, nil
 		}
 	}
-	return "", fmt.Errorf("unable to find a unique GPX filename for %s", filename)
+	return "", fmt.Errorf("unable to find a unique track filename for %s", filename)
 }
 
 func sanitizeStem(stem string) string {

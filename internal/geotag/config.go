@@ -22,7 +22,7 @@ const (
 	maxTrackUploadBytes = 256 << 20
 )
 
-// Config configures non-destructive GPX based geotagging.
+// Config configures non-destructive location-track geotagging.
 //
 // All paths are stored separately from the original photos. Matched
 // coordinates are written to the cache database only and original files are
@@ -37,7 +37,7 @@ type Config struct {
 	MaxUploadSize string  `json:"max_upload_size"`
 }
 
-// DirPath resolves the configured GPX directory.
+// DirPath resolves the configured track directory.
 func (c Config) DirPath(dataDir string) string {
 	dir := c.Dir
 	if dir == "" {

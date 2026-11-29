@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Service bundles GPX storage, matching, and EXIF copy generation.
+// Service bundles track storage, matching, and EXIF copy generation.
 type Service struct {
 	Config Config
 	Store  *Store
@@ -38,7 +38,7 @@ func NewService(config Config, dataDir, exifToolPath string, exifConcurrency int
 	service.maxSpeed = config.MaxSpeed()
 	service.Store = NewStore(config, dataDir)
 	if err := service.Store.Scan(); err != nil {
-		log.Printf("geotag: unable to scan GPX directory: %v", err)
+		log.Printf("geotag: unable to scan track directory: %v", err)
 	} else {
 		log.Printf("geotag: %d track(s) loaded from %s", len(service.Store.Tracks()), service.Store.Dir())
 	}

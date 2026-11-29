@@ -578,7 +578,7 @@ paths:
     get:
       description: |
         Download a file as an attachment. If the photo has coordinates
-        derived from a GPX track and no EXIF GPS, a temporary copy with GPS
+        derived from a location track and no EXIF GPS, a temporary copy with GPS
         EXIF metadata embedded is served. The original file is never modified.
       tags: ["Files"]
       parameters:
@@ -816,11 +816,11 @@ paths:
 
   /geotag/tracks:
     get:
-      description: List stored GPX tracks and their match counts.
+      description: List stored location tracks (GPX, KML, KMZ, GeoJSON) and their match counts.
       tags: ["Geotag"]
       responses:
         "200":
-          description: List of GPX tracks.
+          description: List of location tracks.
           content:
             application/json:
               schema:
@@ -833,7 +833,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
     post:
       description: |
-        Upload a GPX track. The track is stored in the configured GPX
+        Upload a location track (GPX, KML, KMZ, or GeoJSON). The file is stored in the configured track
         directory and never written into photo collections.
       tags: ["Geotag"]
       requestBody:
@@ -856,7 +856,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/GeotagTrack"
         "400":
-          description: Invalid GPX or request.
+          description: Invalid track file or request.
           content:
             application/json:
               schema:
@@ -870,7 +870,7 @@ paths:
 
   /geotag/tracks/{id}:
     delete:
-      description: Delete a GPX track and clear coordinates matched from it.
+      description: Delete a location track and clear coordinates matched from it.
       tags: ["Geotag"]
       parameters:
         - $ref: "#/components/parameters/GeotagTrackIdPathParam"
@@ -886,7 +886,7 @@ paths:
 
   /geotag/tracks/{id}/match:
     post:
-      description: Match photos against a specific GPX track.
+      description: Match photos against a specific location track.
       tags: ["Geotag"]
       parameters:
         - $ref: "#/components/parameters/GeotagTrackIdPathParam"
@@ -928,7 +928,7 @@ paths:
 
   /geotag/match:
     post:
-      description: Match photos against all stored GPX tracks.
+      description: Match photos against all stored location tracks.
       tags: ["Geotag"]
       requestBody:
         required: false
@@ -1147,7 +1147,7 @@ components:
       name: id
       in: path
       required: true
-      description: GPX track content hash.
+      description: Location track content hash.
       schema:
         type: string
         example: 2f1c0b5e8d0a7c3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a
@@ -1825,7 +1825,7 @@ components:
       properties:
         id:
           type: string
-          description: Stable content hash of the GPX file.
+          description: Stable content hash of the track file.
         filename:
           type: string
         name:
@@ -1861,14 +1861,16 @@ components:
       type: object
       required:
         - filename
-        - content
       properties:
         filename:
           type: string
           example: trip.gpx
         content:
           type: string
-          description: Raw GPX XML.
+          description: Raw text content for GPX, KML, or GeoJSON uploads.
+        content_base64:
+          type: string
+          description: Base64-encoded file content. Use this for binary formats such as KMZ.
 
     GeotagMatch:
       type: object

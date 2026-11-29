@@ -7,6 +7,7 @@ import (
 	"photofield/internal/io/cached"
 	"photofield/internal/io/configured"
 	"photofield/internal/io/djpeg"
+	"photofield/internal/io/exiftool"
 	"photofield/internal/io/ffmpeg"
 	"photofield/internal/io/filtered"
 	"photofield/internal/io/goexif"
@@ -17,18 +18,19 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goccy/go-yaml"
 	"dario.cat/mergo"
+	"github.com/goccy/go-yaml"
 )
 
 const (
-	SourceTypeNone   = ""
-	SourceTypeSqlite = "SQLITE"
-	SourceTypeGoexif = "GOEXIF"
-	SourceTypeThumb  = "THUMB"
-	SourceTypeImage  = "IMAGE"
-	SourceTypeFFmpeg = "FFMPEG"
-	SourceTypeDjpeg  = "DJPEG"
+	SourceTypeNone     = ""
+	SourceTypeSqlite   = "SQLITE"
+	SourceTypeGoexif   = "GOEXIF"
+	SourceTypeThumb    = "THUMB"
+	SourceTypeImage    = "IMAGE"
+	SourceTypeFFmpeg   = "FFMPEG"
+	SourceTypeDjpeg    = "DJPEG"
+	SourceTypeExifTool = "EXIFTOOL"
 )
 
 // SourceType is the type of a source (e.g. SQLITE, THUMB, IMAGE, FFMPEG)
@@ -52,6 +54,7 @@ type SourceConfig struct {
 	Height     int               `json:"height"`
 	Scale      string            `json:"scale"`
 	Fit        io.AspectRatioFit `json:"fit"`
+	Tag        string            `json:"tag"`
 	Extensions []string          `json:"extensions"`
 }
 
@@ -139,6 +142,15 @@ func (c SourceConfig) NewSource(env *SourceEnvironment) (io.Source, error) {
 			Width:  c.Width,
 			Height: c.Height,
 		}
+
+	case SourceTypeExifTool:
+		s = exiftool.New(
+			c.Tag,
+			env.ExifToolPath,
+			c.Width,
+			c.Height,
+			c.Fit,
+		)
 
 	case SourceTypeFFmpeg:
 		f := ffmpeg.FFmpeg{

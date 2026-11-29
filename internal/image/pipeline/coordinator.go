@@ -116,6 +116,9 @@ func RunMetadata(ctx context.Context, cfg Config, t *task.Task) error {
 	for range metaOut {
 	}
 
+	// Make orientation, dimensions, and dates visible to the contents stage,
+	// which reads them in batches from a separate connection.
+	<-cfg.DB.CommitBarrier()
 	return nil
 }
 

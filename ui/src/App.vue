@@ -119,7 +119,7 @@
           fullscreen
           maskClosable
         >
-          <ui-dialog-title>GPX Tracks</ui-dialog-title>
+          <ui-dialog-title>Location Tracks</ui-dialog-title>
           <ui-dialog-content>
             <geotag-tracks />
             <ui-dialog-actions>

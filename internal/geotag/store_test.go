@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestStoreScanDelete(t *testing.T) {
+func TestStoreScan(t *testing.T) {
 	dataDir := t.TempDir()
 	trackDir := filepath.Join(dataDir, "gpx")
 	if err := os.MkdirAll(trackDir, 0o755); err != nil {
@@ -39,16 +39,6 @@ func TestStoreScanDelete(t *testing.T) {
 		t.Fatalf("fresh Tracks() = %d, want 1", len(fresh.Tracks()))
 	}
 
-	deleted, err := fresh.Delete(track.ID)
-	if err != nil {
-		t.Fatalf("Delete() error = %v", err)
-	}
-	if !deleted {
-		t.Error("expected track to be deleted")
-	}
-	if len(fresh.Tracks()) != 0 {
-		t.Errorf("Tracks() after delete = %d, want 0", len(fresh.Tracks()))
-	}
 }
 
 func TestStoreSkipsInvalidGPX(t *testing.T) {

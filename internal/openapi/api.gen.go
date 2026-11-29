@@ -677,9 +677,6 @@ type ServerInterface interface {
 	// (GET /geotag/tracks)
 	GetGeotagTracks(w http.ResponseWriter, r *http.Request)
 
-	// (DELETE /geotag/tracks/{id})
-	DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
-
 	// (POST /geotag/tracks/{id}/match)
 	PostGeotagTracksIdMatch(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
 
@@ -1177,32 +1174,6 @@ func (siw *ServerInterfaceWrapper) GetGeotagTracks(w http.ResponseWriter, r *htt
 
 	var handler = func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetGeotagTracks(w, r)
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler(w, r.WithContext(ctx))
-}
-
-// DeleteGeotagTracksId operation middleware
-func (siw *ServerInterfaceWrapper) DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	var err error
-
-	// ------------- Path parameter "id" -------------
-	var id GeotagTrackIdPathParam
-
-	err = runtime.BindStyledParameter("simple", false, "id", chi.URLParam(r, "id"), &id)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("Invalid format for parameter id: %s", err), http.StatusBadRequest)
-		return
-	}
-
-	var handler = func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteGeotagTracksId(w, r, id)
 	}
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2199,9 +2170,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/geotag/tracks", wrapper.GetGeotagTracks)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/geotag/tracks/{id}", wrapper.DeleteGeotagTracksId)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/geotag/tracks/{id}/match", wrapper.PostGeotagTracksIdMatch)

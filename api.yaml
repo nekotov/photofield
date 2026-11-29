@@ -831,22 +831,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /geotag/tracks/{id}:
-    delete:
-      description: Delete a location track and clear coordinates matched from it.
-      tags: ["Geotag"]
-      parameters:
-        - $ref: "#/components/parameters/GeotagTrackIdPathParam"
-      responses:
-        "204":
-          description: Track deleted.
-        "404":
-          description: Track not found or geotagging is not enabled.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-
   /geotag/tracks/{id}/match:
     post:
       description: Match photos against a specific location track.

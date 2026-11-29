@@ -135,11 +135,6 @@ modifying the original file. Other raw formats that expose an embedded preview
 (for example CR2, DNG, NEF, RAF, ORF, RW2, PEF) use the same mechanism when
 added to `media.extensions` and `media.images.extensions`.
 
-## Deleting Tracks
-
-Deleting a track removes its track file and clears coordinates matched from it.
-The original photos are untouched.
-
 ## Limitations
 
 - Tracks without timestamps (KML `LineString`, plain GeoJSON) cannot be matched.

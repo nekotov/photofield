@@ -205,10 +205,6 @@ export async function getGeotagTracks() {
   return get(`/geotag/tracks`);
 }
 
-export async function deleteGeotagTrack(id) {
-  return del(`/geotag/tracks/${encodeURIComponent(id)}`);
-}
-
 export async function matchGeotagTrack(id, body) {
   return post(`/geotag/tracks/${encodeURIComponent(id)}/match`, body || {});
 }

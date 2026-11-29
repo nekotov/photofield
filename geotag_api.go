@@ -76,28 +76,6 @@ func (*Api) GetGeotagTracks(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusOK, openapi.GeotagTracks{Items: items})
 }
 
-func (*Api) DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request, id openapi.GeotagTrackIdPathParam) {
-	if !geotagAvailable() {
-		problem(w, r, http.StatusNotFound, "Geotagging is not enabled")
-		return
-	}
-	deleted, err := globalGeotag.Store.Delete(string(id))
-	if err != nil {
-		problem(w, r, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if !deleted {
-		problem(w, r, http.StatusNotFound, "Track not found")
-		return
-	}
-
-	<-imageSource.DB().ClearDerivedGeo(string(id))
-	imageSource.DB().WaitForCommit()
-	imageSource.ClearInfoCache()
-	invalidateAllCollections()
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (*Api) PostGeotagTracksIdMatch(w http.ResponseWriter, r *http.Request, id openapi.GeotagTrackIdPathParam) {
 	if !geotagAvailable() {
 		problem(w, r, http.StatusNotFound, "Geotagging is not enabled")

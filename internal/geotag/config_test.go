@@ -19,12 +19,9 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
-func TestConfigMaxFileSizeLegacyUploadKey(t *testing.T) {
-	if got := (Config{MaxUploadSize: "10Mi"}).MaxFileSizeBytes(); got != 10_000_000 {
-		t.Errorf("legacy MaxUploadSize fallback = %d, want %d", got, 10_000_000)
-	}
-	if got := (Config{MaxFileSize: "20Mi", MaxUploadSize: "10Mi"}).MaxFileSizeBytes(); got != 20_000_000 {
-		t.Errorf("MaxFileSize precedence = %d, want %d", got, 20_000_000)
+func TestConfigMaxFileSize(t *testing.T) {
+	if got := (Config{MaxFileSize: "20Mi"}).MaxFileSizeBytes(); got != 20_000_000 {
+		t.Errorf("MaxFileSize = %d, want %d", got, 20_000_000)
 	}
 }
 

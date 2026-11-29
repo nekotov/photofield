@@ -41,4 +41,5 @@ directory for configuration, cache databases, and track files.
   the timezone where the photos were taken if `auto` inference is ambiguous.
 - Tracks without timestamps (KML `LineString`, plain GeoJSON) are stored and
   shown but cannot be matched.
-- Deleting a track removes its matched coordinates from the cache database.
+- Deleting a track file from the track directory clears its matched
+  coordinates from the cache database on the next refresh.

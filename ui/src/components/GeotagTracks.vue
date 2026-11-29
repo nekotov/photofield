@@ -1,10 +1,5 @@
 <template>
   <div class="geotag-tracks">
-    <p class="hint">
-      Location tracks (GPX, KML, KMZ, or GeoJSON) are stored separately from
-      your photos. Matching only writes derived coordinates to the cache
-      database and never modifies originals.
-    </p>
     <p v-if="exifWrite === false" class="warning">
       ExifTool is not available. Downloads will fall back to the original
       file without embedded GPS metadata.
@@ -54,13 +49,6 @@
           >
             Match
           </ui-button>
-          <ui-icon-button
-            icon="delete"
-            title="Delete track"
-            :disabled="matching"
-            @click="removeTrack(track)"
-          >
-          </ui-icon-button>
         </div>
       </div>
     </div>
@@ -73,7 +61,6 @@ import dateFormat from 'date-fns/format';
 import dateParseISO from 'date-fns/parseISO';
 import { useEventBus } from '@vueuse/core';
 import {
-  deleteGeotagTrack,
   get,
   matchAllGeotagTracks,
   matchGeotagTrack,
@@ -141,23 +128,6 @@ async function waitForMatch() {
   }
 }
 
-async function removeTrack(track) {
-  if (!confirm(`Delete track "${track.name || track.filename}"? Coordinates matched from this track will be cleared from photos.`)) {
-    return;
-  }
-  error.value = "";
-  message.value = "";
-  try {
-    await deleteGeotagTrack(track.id);
-    await refresh();
-    tracksChangedEvent.emit();
-    recreateEvent.emit();
-    message.value = "Track deleted.";
-  } catch (e) {
-    error.value = e.message || "Unable to delete track";
-  }
-}
-
 function dateRange(track) {
   if (!track.start && !track.end) return "No timestamps";
   const start = track.start ? dateFormat(dateParseISO(track.start), "MMM d, yyyy HH:mm") : "?";
@@ -174,11 +144,6 @@ onBeforeUnmount(() => {
 .geotag-tracks {
   min-width: min(720px, 90vw);
   max-width: 900px;
-}
-
-.hint {
-  opacity: 0.75;
-  font-size: 0.9em;
 }
 
 .actions {

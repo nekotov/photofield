@@ -35,9 +35,6 @@ type Config struct {
 	MaxSpeedKmh   float64 `json:"max_speed_kmh"`
 	PhotoTimezone string  `json:"photo_timezone"`
 	MaxFileSize   string  `json:"max_file_size"`
-
-	// Deprecated: use MaxFileSize. Kept for existing configurations.
-	MaxUploadSize string `json:"max_upload_size"`
 }
 
 // DirPath resolves the configured track directory.
@@ -68,9 +65,6 @@ func (c Config) MaxTimeGapDuration() time.Duration {
 // MaxFileSizeBytes returns the maximum accepted track file size.
 func (c Config) MaxFileSizeBytes() int64 {
 	value := c.MaxFileSize
-	if value == "" {
-		value = c.MaxUploadSize
-	}
 	if value == "" {
 		return defaultMaxTrackFile
 	}

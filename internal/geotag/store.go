@@ -201,35 +201,3 @@ func (s *Store) TrackIDs() []string {
 	sort.Strings(ids)
 	return ids
 }
-
-// Delete removes all files for a track ID.
-func (s *Store) Delete(id string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	track, ok := s.byID[id]
-	if !ok {
-		return false, nil
-	}
-
-	paths := []string{track.Path}
-	// Include duplicate files with the same content that were not chosen as
-	// the canonical track during scan.
-	for path, cached := range s.cache {
-		if cached.track != nil && cached.track.ID == id && path != track.Path {
-			paths = append(paths, path)
-		}
-	}
-	for _, path := range paths {
-		if path == "" {
-			continue
-		}
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return false, fmt.Errorf("unable to delete %s: %w", path, err)
-		}
-	}
-	if err := s.scanLocked(); err != nil {
-		return true, err
-	}
-	return true, nil
-}

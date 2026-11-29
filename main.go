@@ -25,7 +25,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -121,10 +120,6 @@ var pipelineCoordinator *pipeline.Coordinator
 
 var requestsOut chan struct{}
 var requests []ApiRequest
-
-// apiGeotagUploadLimit limits POST /geotag/tracks request bodies. It is read
-// by middleware on every request because configuration can be hot reloaded.
-var apiGeotagUploadLimit atomic.Int64
 var requestsMutex sync.Mutex
 
 var httpLatency = promauto.NewHistogramVec(prometheus.HistogramOpts{
@@ -357,21 +352,6 @@ func renderSample(config render.Render, scene *render.Scene) {
 	}
 	png.Encode(f, image)
 	f.Close()
-}
-
-// geotagBodyLimitMiddleware limits GPX upload request bodies before the
-// generated API handler decodes them.
-func geotagBodyLimitMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/geotag/tracks") {
-			limit := apiGeotagUploadLimit.Load()
-			if limit <= 0 {
-				limit = 64 << 20
-			}
-			r.Body = http.MaxBytesReader(w, r.Body, limit)
-		}
-		next.ServeHTTP(w, r)
-	})
 }
 
 func IndexHandler(entrypoint string) func(w http.ResponseWriter, r *http.Request) {
@@ -1979,8 +1959,6 @@ func applyConfig(appConfig *AppConfig) {
 		globalGeo = nil
 	}
 	globalGeotag = nil
-	// Leave room for JSON escaping of the GPX XML content.
-	apiGeotagUploadLimit.Store(appConfig.Geotag.MaxUploadSizeBytes()*2 + (1 << 20))
 
 	if tileRequestConfig.Concurrency > 0 {
 		close(requestsOut)
@@ -2558,7 +2536,7 @@ func main() {
 		}
 
 		var api Api
-		r.Mount("/", geotagBodyLimitMiddleware(openapi.Handler(&api)))
+		r.Mount("/", openapi.Handler(&api))
 		r.Mount("/metrics", promhttp.Handler())
 		r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")

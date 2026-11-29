@@ -21,7 +21,7 @@ geotag:
   # are relative to the PHOTOFIELD_DATA_DIR.
   dir: gpx
 
-  # Match new uploads automatically. Manual matching is always available.
+  # Match automatically after photo metadata is indexed. Manual matching is always available.
   auto_match: false
 
   # Maximum gap between track points used for interpolation.
@@ -33,8 +33,8 @@ geotag:
   # Timezone for photos without an EXIF timezone.
   photo_timezone: auto
 
-  # Maximum track file upload size.
-  max_upload_size: 64Mi
+  # Maximum track file size.
+  max_file_size: 64Mi
 ```
 
 See the [configuration reference](../configuration) for all options and
@@ -43,12 +43,10 @@ configuration example.
 
 ## Importing Tracks
 
-You can either:
-
-- upload a `.gpx`, `.kml`, `.kmz`, or `.geojson` file from the
-  **Location Tracks** dialog in the toolbar, or
-- copy track files into the configured directory
-  (`<data dir>/gpx` by default).
+Copy `.gpx`, `.kml`, `.kmz`, or `.geojson` track files into the configured
+directory (`<data dir>/gpx` by default), then open the **Location Tracks**
+dialog and click **Refresh**. Track files are read from the filesystem only;
+there is no web upload.
 
 Supported formats:
 
@@ -61,7 +59,7 @@ Supported formats:
   from `properties.coordinateProperties.times` or `properties.times` when
   present.
 
-Track IDs are content hashes, so uploading the same track twice does not
+Track IDs are content hashes, so the same track present twice does not
 create duplicates. Tracks are drawn as blue lines in the Map layout.
 
 ## Matching

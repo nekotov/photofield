@@ -1,14 +1,12 @@
 package main
 
 import (
-	"encoding/base64"
 	"errors"
 	"io"
 	"log"
 	"mime"
 	"net/http"
 	"path/filepath"
-	"strings"
 
 	chirender "github.com/go-chi/render"
 
@@ -76,62 +74,6 @@ func (*Api) GetGeotagTracks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respond(w, r, http.StatusOK, openapi.GeotagTracks{Items: items})
-}
-
-func (*Api) PostGeotagTracks(w http.ResponseWriter, r *http.Request) {
-	if !geotagAvailable() {
-		problem(w, r, http.StatusNotFound, "Geotagging is not enabled")
-		return
-	}
-
-	data := &openapi.PostGeotagTracksJSONBody{}
-	if err := chirender.Decode(r, data); err != nil {
-		problem(w, r, http.StatusBadRequest, err.Error())
-		return
-	}
-	if strings.TrimSpace(data.Filename) == "" {
-		problem(w, r, http.StatusBadRequest, "filename is required")
-		return
-	}
-
-	var content []byte
-	switch {
-	case data.ContentBase64 != nil && strings.TrimSpace(*data.ContentBase64) != "":
-		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(*data.ContentBase64))
-		if err != nil {
-			problem(w, r, http.StatusBadRequest, "invalid content_base64: "+err.Error())
-			return
-		}
-		content = decoded
-	case data.Content != nil && *data.Content != "":
-		content = []byte(*data.Content)
-	default:
-		problem(w, r, http.StatusBadRequest, "content or content_base64 is required")
-		return
-	}
-
-	track, created, err := globalGeotag.Store.Upload(data.Filename, content)
-	if err != nil {
-		problem(w, r, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if globalGeotag.Config.AutoMatch && pipelineCoordinator != nil {
-		if _, isNew := enqueueGeotagMatch(nil, nil, false); !isNew {
-			log.Printf("geotag: match task already queued after upload")
-		}
-	}
-
-	matched := 0
-	if counts, err := imageSource.DB().CountDerivedByTrack(); err == nil {
-		matched = counts[track.ID]
-	}
-
-	status := http.StatusOK
-	if created {
-		status = http.StatusCreated
-	}
-	respond(w, r, status, geotagTrackResponse(track, matched))
 }
 
 func (*Api) DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request, id openapi.GeotagTrackIdPathParam) {

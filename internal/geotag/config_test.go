@@ -14,8 +14,17 @@ func TestConfigDefaults(t *testing.T) {
 	if got := config.MaxTimeGapDuration(); got != 15*time.Minute {
 		t.Errorf("MaxTimeGapDuration() = %v", got)
 	}
-	if got := config.MaxUploadSizeBytes(); got != 64<<20 {
-		t.Errorf("MaxUploadSizeBytes() = %d", got)
+	if got := config.MaxFileSizeBytes(); got != 64<<20 {
+		t.Errorf("MaxFileSizeBytes() = %d", got)
+	}
+}
+
+func TestConfigMaxFileSizeLegacyUploadKey(t *testing.T) {
+	if got := (Config{MaxUploadSize: "10Mi"}).MaxFileSizeBytes(); got != 10_000_000 {
+		t.Errorf("legacy MaxUploadSize fallback = %d, want %d", got, 10_000_000)
+	}
+	if got := (Config{MaxFileSize: "20Mi", MaxUploadSize: "10Mi"}).MaxFileSizeBytes(); got != 20_000_000 {
+		t.Errorf("MaxFileSize precedence = %d, want %d", got, 20_000_000)
 	}
 }
 

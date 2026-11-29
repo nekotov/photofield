@@ -339,10 +339,10 @@ func ParseTrack(content []byte, filename, path string) (*Track, error) {
 // size.
 func ReadTrack(reader io.Reader, limit int64, filename, path string) (*Track, error) {
 	if limit <= 0 {
-		limit = defaultMaxUpload
+		limit = defaultMaxTrackFile
 	}
-	if limit > maxTrackUploadBytes {
-		limit = maxTrackUploadBytes
+	if limit > maxTrackFileBytes {
+		limit = maxTrackFileBytes
 	}
 	content, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {

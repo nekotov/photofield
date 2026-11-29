@@ -16,10 +16,10 @@ import (
 const (
 	defaultDirName      = "gpx"
 	defaultMaxTimeGap   = 15 * time.Minute
-	defaultMaxUpload    = 64 << 20 // 64 MiB
+	defaultMaxTrackFile = 64 << 20 // 64 MiB
 	defaultConcurrency  = 2
 	maxTrackPointCount  = 2_000_000
-	maxTrackUploadBytes = 256 << 20
+	maxTrackFileBytes   = 256 << 20
 )
 
 // Config configures non-destructive location-track geotagging.
@@ -34,7 +34,10 @@ type Config struct {
 	MaxTimeGap    string  `json:"max_time_gap"`
 	MaxSpeedKmh   float64 `json:"max_speed_kmh"`
 	PhotoTimezone string  `json:"photo_timezone"`
-	MaxUploadSize string  `json:"max_upload_size"`
+	MaxFileSize   string  `json:"max_file_size"`
+
+	// Deprecated: use MaxFileSize. Kept for existing configurations.
+	MaxUploadSize string `json:"max_upload_size"`
 }
 
 // DirPath resolves the configured track directory.
@@ -62,15 +65,19 @@ func (c Config) MaxTimeGapDuration() time.Duration {
 	return d
 }
 
-// MaxUploadSizeBytes returns the maximum accepted GPX size.
-func (c Config) MaxUploadSizeBytes() int64 {
-	if c.MaxUploadSize == "" {
-		return defaultMaxUpload
+// MaxFileSizeBytes returns the maximum accepted track file size.
+func (c Config) MaxFileSizeBytes() int64 {
+	value := c.MaxFileSize
+	if value == "" {
+		value = c.MaxUploadSize
 	}
-	size, err := units.FromHumanSize(c.MaxUploadSize)
+	if value == "" {
+		return defaultMaxTrackFile
+	}
+	size, err := units.FromHumanSize(value)
 	if err != nil || size <= 0 {
-		log.Printf("geotag: invalid max_upload_size %q, using %d", c.MaxUploadSize, defaultMaxUpload)
-		return defaultMaxUpload
+		log.Printf("geotag: invalid max_file_size %q, using %d", value, defaultMaxTrackFile)
+		return defaultMaxTrackFile
 	}
 	return size
 }

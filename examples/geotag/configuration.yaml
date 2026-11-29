@@ -3,8 +3,8 @@
 # Place this file in the directory mounted at /app/data:
 #   examples/geotag/docker-compose.yaml -> ./photofield-data/configuration.yaml
 #
-# Track files (GPX, KML, KMZ, or GeoJSON) can be uploaded through the UI
-# or copied to ./photofield-data/gpx/ on the host.
+# Copy track files (GPX, KML, KMZ, or GeoJSON) to
+# ./photofield-data/gpx/ on the host. There is no web upload.
 
 collections:
   - name: Photos
@@ -23,7 +23,7 @@ geotag:
   # With the example compose file this resolves to /app/data/gpx.
   dir: gpx
 
-  # Match new uploads automatically. You can also use "Match" in the
+  # Match automatically after photo metadata is indexed. You can also use "Match" in the
   # Location Tracks dialog or POST /geotag/tracks/{id}/match.
   auto_match: false
 
@@ -42,8 +42,8 @@ geotag:
   #   photo_timezone: Europe/Kyiv
   photo_timezone: auto
 
-  # Maximum track file upload size.
-  max_upload_size: 64Mi
+  # Maximum track file size.
+  max_file_size: 64Mi
 
 media:
   # ExifTool is used for metadata extraction and for embedding GPS

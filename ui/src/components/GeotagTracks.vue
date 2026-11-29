@@ -10,22 +10,6 @@
       file without embedded GPS metadata.
     </p>
 
-    <div class="upload">
-      <input
-        ref="fileInput"
-        type="file"
-        accept=".gpx,.kml,.kmz,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"
-        @change="onFile"
-      />
-      <ui-button
-        raised
-        :disabled="!selectedFile || uploading"
-        @click="upload"
-      >
-        Upload
-      </ui-button>
-    </div>
-
     <div v-if="error" class="error">{{ error }}</div>
     <div v-if="message" class="message">{{ message }}</div>
 
@@ -44,9 +28,10 @@
     </div>
 
     <div v-if="!tracks?.length" class="empty">
-      No tracks yet. Drop a <code>.gpx</code>, <code>.kml</code>,
-      <code>.kmz</code>, or <code>.geojson</code> file into the configured
-      directory or upload one above.
+      No tracks found. Place a <code>.gpx</code>, <code>.kml</code>,
+      <code>.kmz</code>, or <code>.geojson</code> file in the configured
+      tracks directory (default: <code>gpx</code> under the data directory),
+      then click Refresh.
     </div>
 
     <div v-else class="tracks">
@@ -92,7 +77,6 @@ import {
   get,
   matchAllGeotagTracks,
   matchGeotagTrack,
-  uploadGeotagTrack,
   useApi,
 } from '../api';
 
@@ -100,54 +84,12 @@ const { items: tracks, itemsMutate: refresh } = useApi(() => "/geotag/tracks");
 const { data: capabilities } = useApi(() => "/capabilities");
 const exifWrite = computed(() => capabilities.value?.geotag?.exif_write);
 
-const fileInput = ref(null);
-const selectedFile = ref(null);
-const uploading = ref(false);
 const matching = ref(false);
 const error = ref("");
 const message = ref("");
 const recreateEvent = useEventBus("recreate-scene");
 const tracksChangedEvent = useEventBus("geotag-tracks-changed");
 let disposed = false;
-
-function onFile(event) {
-  selectedFile.value = event.target.files?.[0] || null;
-  error.value = "";
-}
-
-async function fileToBase64(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    const chunk = bytes.subarray(offset, offset + chunkSize);
-    binary += String.fromCharCode.apply(null, chunk);
-  }
-  return btoa(binary);
-}
-
-async function upload() {
-  if (!selectedFile.value) return;
-  uploading.value = true;
-  error.value = "";
-  message.value = "";
-  try {
-    const content = await fileToBase64(selectedFile.value);
-    const track = await uploadGeotagTrack(selectedFile.value.name, content);
-    selectedFile.value = null;
-    if (fileInput.value) fileInput.value.value = "";
-    await refresh();
-    tracksChangedEvent.emit();
-    message.value = `Track "${track.name || track.filename}" uploaded.`;
-    if (track.timed_point_count) {
-      message.value += " Use Match to apply it to photos.";
-    }
-  } catch (e) {
-    error.value = e.message || "Upload failed";
-  } finally {
-    uploading.value = false;
-  }
-}
 
 async function matchTrack(track) {
   await startMatch(() => matchGeotagTrack(track.id, {}));
@@ -237,13 +179,6 @@ onBeforeUnmount(() => {
 .hint {
   opacity: 0.75;
   font-size: 0.9em;
-}
-
-.upload {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 12px;
 }
 
 .actions {

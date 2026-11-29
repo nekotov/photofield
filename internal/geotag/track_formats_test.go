@@ -154,7 +154,10 @@ func TestParseGeoJSONWithoutTimes(t *testing.T) {
 
 func TestStoreSupportsMultipleTrackFormats(t *testing.T) {
 	dataDir := t.TempDir()
-	store := NewStore(Config{Enable: true, Dir: "tracks"}, dataDir)
+	trackDir := filepath.Join(dataDir, "tracks")
+	if err := os.MkdirAll(trackDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, test := range []struct {
 		filename string
@@ -163,29 +166,17 @@ func TestStoreSupportsMultipleTrackFormats(t *testing.T) {
 		{"trip.kml", []byte(sampleGXKML)},
 		{"trip.geojson", []byte(`{"type":"LineString","coordinates":[[13.4,52.5],[13.41,52.51]]}`)},
 	} {
-		track, created, err := store.Upload(test.filename, test.content)
-		if err != nil {
-			t.Fatalf("Upload(%s) error = %v", test.filename, err)
-		}
-		if !created {
-			t.Fatalf("Upload(%s) was not created", test.filename)
-		}
-		path := track.Path
-		ext := filepath.Ext(path)
-		if ext != filepath.Ext(test.filename) {
-			t.Errorf("stored extension = %q, want %q", ext, filepath.Ext(test.filename))
-		}
-		if _, err := os.Stat(path); err != nil {
-			t.Errorf("stored file missing: %v", err)
+		if err := os.WriteFile(filepath.Join(trackDir, test.filename), test.content, 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 
-	fresh := NewStore(Config{Enable: true, Dir: "tracks"}, dataDir)
-	if err := fresh.Scan(); err != nil {
+	store := NewStore(Config{Enable: true, Dir: "tracks"}, dataDir)
+	if err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	if len(fresh.Tracks()) != 2 {
-		t.Errorf("tracks after rescan = %d, want 2", len(fresh.Tracks()))
+	if len(store.Tracks()) != 2 {
+		t.Errorf("tracks after scan = %d, want 2", len(store.Tracks()))
 	}
 }
 

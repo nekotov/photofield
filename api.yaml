@@ -831,43 +831,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
-    post:
-      description: |
-        Upload a location track (GPX, KML, KMZ, or GeoJSON). The file is stored in the configured track
-        directory and never written into photo collections.
-      tags: ["Geotag"]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GeotagTrackUpload"
-      responses:
-        "201":
-          description: Track created.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GeotagTrack"
-        "200":
-          description: Identical track already exists.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GeotagTrack"
-        "400":
-          description: Invalid track file or request.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "404":
-          description: Geotagging is not enabled.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-
   /geotag/tracks/{id}:
     delete:
       description: Delete a location track and clear coordinates matched from it.
@@ -1856,21 +1819,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GeotagTrack"
-
-    GeotagTrackUpload:
-      type: object
-      required:
-        - filename
-      properties:
-        filename:
-          type: string
-          example: trip.gpx
-        content:
-          type: string
-          description: Raw text content for GPX, KML, or GeoJSON uploads.
-        content_base64:
-          type: string
-          description: Base64-encoded file content. Use this for binary formats such as KMZ.
 
     GeotagMatch:
       type: object

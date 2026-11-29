@@ -258,16 +258,6 @@ type GeotagTrackPoints struct {
 	Segments []GeotagSegment `json:"segments"`
 }
 
-// GeotagTrackUpload defines model for GeotagTrackUpload.
-type GeotagTrackUpload struct {
-	// Raw text content for GPX, KML, or GeoJSON uploads.
-	Content *string `json:"content,omitempty"`
-
-	// Base64-encoded file content. Use this for binary formats such as KMZ.
-	ContentBase64 *string `json:"content_base64,omitempty"`
-	Filename      string  `json:"filename"`
-}
-
 // GeotagTracks defines model for GeotagTracks.
 type GeotagTracks struct {
 	Items []GeotagTrack `json:"items"`
@@ -508,9 +498,6 @@ type GetFilesIdPreviewsFilenameParams struct {
 // PostGeotagMatchJSONBody defines parameters for PostGeotagMatch.
 type PostGeotagMatchJSONBody GeotagMatch
 
-// PostGeotagTracksJSONBody defines parameters for PostGeotagTracks.
-type PostGeotagTracksJSONBody GeotagTrackUpload
-
 // PostGeotagTracksIdMatchJSONBody defines parameters for PostGeotagTracksIdMatch.
 type PostGeotagTracksIdMatchJSONBody GeotagMatch
 
@@ -636,9 +623,6 @@ type PostTasksJSONBody struct {
 // PostGeotagMatchJSONRequestBody defines body for PostGeotagMatch for application/json ContentType.
 type PostGeotagMatchJSONRequestBody PostGeotagMatchJSONBody
 
-// PostGeotagTracksJSONRequestBody defines body for PostGeotagTracks for application/json ContentType.
-type PostGeotagTracksJSONRequestBody PostGeotagTracksJSONBody
-
 // PostGeotagTracksIdMatchJSONRequestBody defines body for PostGeotagTracksIdMatch for application/json ContentType.
 type PostGeotagTracksIdMatchJSONRequestBody PostGeotagTracksIdMatchJSONBody
 
@@ -692,9 +676,6 @@ type ServerInterface interface {
 
 	// (GET /geotag/tracks)
 	GetGeotagTracks(w http.ResponseWriter, r *http.Request)
-
-	// (POST /geotag/tracks)
-	PostGeotagTracks(w http.ResponseWriter, r *http.Request)
 
 	// (DELETE /geotag/tracks/{id})
 	DeleteGeotagTracksId(w http.ResponseWriter, r *http.Request, id GeotagTrackIdPathParam)
@@ -1196,21 +1177,6 @@ func (siw *ServerInterfaceWrapper) GetGeotagTracks(w http.ResponseWriter, r *htt
 
 	var handler = func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetGeotagTracks(w, r)
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler(w, r.WithContext(ctx))
-}
-
-// PostGeotagTracks operation middleware
-func (siw *ServerInterfaceWrapper) PostGeotagTracks(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	var handler = func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PostGeotagTracks(w, r)
 	}
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2233,9 +2199,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/geotag/tracks", wrapper.GetGeotagTracks)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/geotag/tracks", wrapper.PostGeotagTracks)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/geotag/tracks/{id}", wrapper.DeleteGeotagTracksId)

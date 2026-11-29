@@ -205,10 +205,6 @@ export async function getGeotagTracks() {
   return get(`/geotag/tracks`);
 }
 
-export async function uploadGeotagTrack(filename, contentBase64) {
-  return post(`/geotag/tracks`, { filename, content_base64: contentBase64 });
-}
-
 export async function deleteGeotagTrack(id) {
   return del(`/geotag/tracks/${encodeURIComponent(id)}`);
 }

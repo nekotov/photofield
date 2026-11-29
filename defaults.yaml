@@ -113,11 +113,11 @@ geotag:
 
   # Directory containing .gpx, .kml, .kmz, or .geojson track files.
   # Relative paths are relative to the data directory (PHOTOFIELD_DATA_DIR).
-  # Files can be dropped here directly or uploaded through the UI/API.
+  # Drop track files here directly; there is no web upload.
   #
   dir: gpx
 
-  # Automatically match newly imported tracks against indexed photos.
+  # Automatically match tracks after photo metadata is indexed.
   # Matching can also be triggered manually from the UI or API.
   #
   auto_match: false
@@ -139,9 +139,9 @@ geotag:
   #
   photo_timezone: auto
 
-  # Maximum GPX upload size.
+  # Maximum track file size that will be read from the track directory.
   #
-  max_upload_size: 64Mi
+  max_file_size: 64Mi
 
 media:
   # Extract metadata from this many files concurrently

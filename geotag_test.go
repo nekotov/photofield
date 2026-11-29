@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -40,8 +41,8 @@ func TestGeotagDefaults(t *testing.T) {
 	if defaults.Geotag.MaxTimeGap != "15m" {
 		t.Errorf("default geotag.max_time_gap = %q", defaults.Geotag.MaxTimeGap)
 	}
-	if defaults.Geotag.MaxUploadSize != "64Mi" {
-		t.Errorf("default geotag.max_upload_size = %q", defaults.Geotag.MaxUploadSize)
+	if defaults.Geotag.MaxFileSize != "64Mi" {
+		t.Errorf("default geotag.max_file_size = %q", defaults.Geotag.MaxFileSize)
 	}
 	if defaults.Geotag.PhotoTimezone != "auto" {
 		t.Errorf("default geotag.photo_timezone = %q", defaults.Geotag.PhotoTimezone)
@@ -91,7 +92,14 @@ func TestGeotagPipelineMatch(t *testing.T) {
 			<trkpt lat="52.5" lon="13.4"><time>2024-06-15T11:55:00Z</time></trkpt>
 			<trkpt lat="52.51" lon="13.41"><time>2024-06-15T12:05:00Z</time></trkpt>
 		</trkseg></trk></gpx>`
-	if _, _, err := service.Store.Upload("trip.gpx", []byte(gpx)); err != nil {
+	trackDir := service.Store.Dir()
+	if err := os.MkdirAll(trackDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(trackDir, "trip.gpx"), []byte(gpx), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Scan(); err != nil {
 		t.Fatal(err)
 	}
 

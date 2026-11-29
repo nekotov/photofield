@@ -41,7 +41,7 @@ func ParseKMZ(content []byte, filename, path string) (*Track, error) {
 	}
 	defer stream.Close()
 
-	kmlContent, err := io.ReadAll(io.LimitReader(stream, maxTrackUploadBytes))
+	kmlContent, err := io.ReadAll(io.LimitReader(stream, maxTrackFileBytes))
 	if err != nil {
 		return nil, fmt.Errorf("unable to read KML in KMZ: %w", err)
 	}

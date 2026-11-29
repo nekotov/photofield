@@ -21,9 +21,10 @@ directory for configuration, cache databases, and track files.
    docker compose up -d
    ```
 
-4. Open <http://localhost:8080>, open the **Location Tracks** dialog from the
-   toolbar, and upload a `.gpx`, `.kml`, `.kmz`, or `.geojson` file.
-   Alternatively, copy track files into `photofield-data/gpx/`.
+4. Copy `.gpx`, `.kml`, `.kmz`, or `.geojson` track files into
+   `photofield-data/gpx/`. Open the **Location Tracks** dialog in the toolbar
+   and click **Refresh**. Track files are filesystem-only; there is no web
+   upload.
 
 5. Click **Match all** (or **Match** next to a track). Photos without EXIF GPS
    whose timestamps fall inside the track are shown on the map and in the

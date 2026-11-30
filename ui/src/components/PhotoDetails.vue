@@ -72,6 +72,24 @@
         outlined
       ></detail-item>
       <detail-item
+        v-if="photo.author"
+        icon="person"
+        class="swipeable"
+        :loading="loading"
+        :title="photo.author"
+        :subtitles="['Author']"
+        outlined
+      ></detail-item>
+      <detail-item
+        v-if="photo.license"
+        icon="copyright"
+        class="swipeable"
+        :loading="loading"
+        :title="photo.license"
+        :subtitles="['License']"
+        outlined
+      ></detail-item>
+      <detail-item
         v-if="photo.location"
         icon="room"
         class="swipeable"

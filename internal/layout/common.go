@@ -140,6 +140,8 @@ type PhotoRegionData struct {
 	Width      int                `json:"width"`
 	Height     int                `json:"height"`
 	CreatedAt  string             `json:"created_at"`
+	Author     string             `json:"author,omitempty"`
+	License    string             `json:"license,omitempty"`
 	Thumbnails []RegionThumbnail  `json:"thumbnails"`
 	Tags       []tag.Tag          `json:"tags"`
 	Faces      []RegionFace       `json:"faces,omitempty"`
@@ -193,6 +195,12 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 
 	originalPath := photo.GetPath(source)
 	info := source.GetInfo(photo.Id)
+	author := ""
+	license := ""
+	if scene != nil {
+		author = scene.Author
+		license = scene.License
+	}
 
 	location := ""
 	var latlng *PhotoRegionLatLng
@@ -293,6 +301,8 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 			Width:      info.Width,
 			Height:     info.Height,
 			CreatedAt:  info.DateTime.Format(time.RFC3339),
+			Author:     author,
+			License:    license,
 			Thumbnails: thumbnails,
 			Tags:       tags,
 			Faces:      faces,

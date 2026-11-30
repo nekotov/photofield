@@ -19,12 +19,24 @@ type Collection struct {
 	Sort          string     `json:"sort,omitempty"`
 	Limit         int        `json:"limit,omitempty"`
 	IndexLimit    int        `json:"index_limit,omitempty"`
+	Author        string     `json:"author,omitempty"`
+	License       string     `json:"license,omitempty"`
+	CombineBursts *bool      `json:"combine_bursts,omitempty"`
 	ExpandSubdirs bool       `json:"expand_subdirs,omitempty"`
 	ExpandSort    string     `json:"expand_sort,omitempty"`
 	Dirs          []string   `json:"dirs"`
 	IndexedAt     *time.Time `json:"indexed_at,omitempty"`
 	IndexedCount  int        `json:"indexed_count"`
 	InvalidatedAt *time.Time `json:"-"`
+}
+
+// CombineBurstsEnabled reports whether continuous burst frames are shown as a
+// single cover. Bursts are combined by default.
+func (collection *Collection) CombineBurstsEnabled() bool {
+	if collection == nil || collection.CombineBursts == nil {
+		return true
+	}
+	return *collection.CombineBursts
 }
 
 func (collection *Collection) MakeValid() {

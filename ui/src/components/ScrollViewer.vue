@@ -41,7 +41,7 @@
     ></Spinner>
 
     <div
-      v-if="!region && groupMarks.length"
+      v-if="showGroupMarks && groupMarks.length"
       class="group-marks"
       :style="{ transform: `translate(0, ${nativeScrollY + scrollDelta * scrollDt}px)` }"
     >
@@ -276,15 +276,12 @@ const updateGroupMarks = async () => {
   }
 };
 
+const showGroupMarks = computed(() => {
+  if (region.value || !lastView.value || !lastView.value.w) return false;
+  return lastZoom.value <= 1.02;
+});
+
 const groupMarkStyle = (mark) => {
-  if (nativeScroll.value) {
-    const currentView = view.value;
-    if (!currentView || currentView.w <= 0) return { display: 'none' };
-    return {
-      left: (mark.bounds.x - currentView.x) + 'px',
-      top: (mark.bounds.y - currentView.y) + 'px',
-    };
-  }
   if (!lastView.value || !viewport.width.value) return { display: 'none' };
   const screenView = getScreenView(mark.bounds);
   return {

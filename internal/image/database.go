@@ -73,6 +73,10 @@ type ListOptions struct {
 	// StackHDR hides non-leader members of HDR and continuous groups so the
 	// gallery shows one cover instead of every exposure or burst frame.
 	StackHDR bool
+	// UnstackBursts keeps continuous burst frames separate while still
+	// stacking HDR brackets. It is controlled by the collection's
+	// combine_bursts option.
+	UnstackBursts bool
 	// ExpandHDRGroup overrides stacking for one group, showing all of its
 	// members inline in the gallery.
 	ExpandHDRGroup string
@@ -2492,9 +2496,15 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 				WHERE true
 			`
 			if options.StackHDR && !groupFilter && !expandHDR {
-				sql += `
-					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
-				`
+				if options.UnstackBursts {
+					sql += `
+						AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.kind = 'continuous')
+					`
+				} else {
+					sql += `
+						AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
+					`
+				}
 			}
 			if options.Expression.HDR.Present && options.Expression.HDR.Error == nil {
 				if options.Expression.HDR.Value {
@@ -2563,9 +2573,15 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 				`
 			}
 			if expandHDR {
-				sql += `
-					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.group_id = :expand_group_id)
-				`
+				if options.UnstackBursts {
+					sql += `
+						AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.kind = 'continuous' OR hdr_group.group_id = :expand_group_id)
+					`
+				} else {
+					sql += `
+						AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.group_id = :expand_group_id)
+					`
+				}
 			}
 
 			sql += `
@@ -2997,15 +3013,16 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			`
 		}
 		if options.StackHDR && !groupFilter {
-			if expandHDR {
-				sql += `
-					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.group_id = :expand_group_id)
-				`
-			} else {
-				sql += `
-					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
-				`
+			condition := `hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id`
+			if options.UnstackBursts {
+				condition += ` OR hdr_group.kind = 'continuous'`
 			}
+			if expandHDR {
+				condition += ` OR hdr_group.group_id = :expand_group_id`
+			}
+			sql += `
+				AND (` + condition + `)
+			`
 		}
 		if options.Expression.HDR.Present && options.Expression.HDR.Error == nil {
 			if options.Expression.HDR.Value {

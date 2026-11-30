@@ -81,6 +81,10 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 	scene.Loading = true
 	scene.Search = config.Scene.Search
 	scene.ExpandGroup = config.Scene.ExpandGroup
+	if config.Collection != nil {
+		scene.Author = config.Collection.Author
+		scene.License = config.Collection.License
+	}
 
 	// Compute shuffle seed for SQL ordering (UnixMilli is important for LCG random shuffling)
 	shuffleSeed := shuffle.TruncateTime(shuffle.Order(config.Layout.Order), scene.CreatedAt).UnixMilli()
@@ -167,6 +171,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 				ShuffleSeed:    shuffleSeed,
 				Limit:          config.Collection.Limit,
 				ExpandHDRGroup: config.Scene.ExpandGroup,
+				UnstackBursts:  !config.Collection.CombineBurstsEnabled(),
 			})
 			layout.LayoutHighlights(infos, config.Layout, &scene, imageSource)
 
@@ -179,6 +184,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 					Limit:          config.Collection.Limit,
 					Expression:     expression,
 					ExpandHDRGroup: config.Scene.ExpandGroup,
+					UnstackBursts:  !config.Collection.CombineBurstsEnabled(),
 				})
 			} else {
 				var deps image.Dependencies
@@ -191,6 +197,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 					FaceEmbedding:  faceEmbedding,
 					Extensions:     extensions,
 					ExpandHDRGroup: config.Scene.ExpandGroup,
+					UnstackBursts:  !config.Collection.CombineBurstsEnabled(),
 				})
 				for _, dep := range deps {
 					scene.Dependencies = append(scene.Dependencies, render.Dependency(&dep))
@@ -312,10 +319,18 @@ func (source *SceneSource) GetSceneById(id string, imageSource *image.Source) *r
 }
 
 func sceneConfigEqual(a SceneConfig, b SceneConfig) bool {
+	if a.Collection.Id != b.Collection.Id {
+		return false
+	}
 	if a.Collection.Limit != b.Collection.Limit {
 		return false
 	}
 	if a.Collection.IndexLimit != b.Collection.IndexLimit {
+		return false
+	}
+	if a.Collection.Author != b.Collection.Author ||
+		a.Collection.License != b.Collection.License ||
+		a.Collection.CombineBurstsEnabled() != b.Collection.CombineBurstsEnabled() {
 		return false
 	}
 	for _, dirA := range a.Collection.Dirs {

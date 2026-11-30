@@ -22,6 +22,9 @@ import (
 
 type AppConfig struct {
 	Collections   []collection.Collection `json:"collections"`
+	Author        string                  `json:"author"`
+	License       string                  `json:"license"`
+	CombineBursts *bool                   `json:"combine_bursts,omitempty"`
 	ExpandedPaths []string                `json:"-"`
 	Layout        layout.Layout           `json:"layout"`
 	Render        render.Render           `json:"render"`

@@ -134,6 +134,8 @@ type Scene struct {
 	Search        string         `json:"search,omitempty"`
 	SearchTokens  []search.Token `json:"search_tokens,omitempty"`
 	ExpandGroup   string         `json:"expand_group,omitempty"`
+	Author        string         `json:"author,omitempty"`
+	License       string         `json:"license,omitempty"`
 	Loading       bool           `json:"loading"`
 	LoadCount     int            `json:"load_count,omitempty"`
 	LoadUnit      string         `json:"load_unit,omitempty"`

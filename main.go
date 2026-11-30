@@ -2025,6 +2025,23 @@ func applyConfig(appConfig *AppConfig) {
 		close(requestsOut)
 	}
 
+	combineBursts := true
+	if appConfig.CombineBursts != nil {
+		combineBursts = *appConfig.CombineBursts
+	}
+	for i := range appConfig.Collections {
+		collection := &appConfig.Collections[i]
+		if collection.Author == "" {
+			collection.Author = appConfig.Author
+		}
+		if collection.License == "" {
+			collection.License = appConfig.License
+		}
+		if collection.CombineBursts == nil {
+			collection.CombineBursts = &combineBursts
+		}
+	}
+
 	if len(appConfig.Collections) > 0 {
 		defaultSceneConfig.Collection = &appConfig.Collections[0]
 	}

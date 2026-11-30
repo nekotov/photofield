@@ -9,6 +9,9 @@ collections:
   #   layout: album | timeline | wall | flex | map | highlights
   #   sort: +date | -date | +shuffle-hourly | +shuffle-daily | +shuffle-weekly | +shuffle-monthly
   #   limit: integer number of photos to limit to (for testing large collections)
+  #   author: override the default photo author for this album
+  #   license: override the default photo license for this album
+  #   combine_bursts: true | false (override the default burst combining)
   #   expand_subdirs: true | false (expand subdirs of `dirs` to collections)
   #   expand_sort: asc | desc (order of expanded subdirs)
   #   dirs:
@@ -20,6 +23,18 @@ collections:
   # Later collections override earlier ones with the same name / id
   # so that you can have expanded collections and override settings
   # of specific collections.
+
+# Optional attribution attached to every photo. Individual collections can
+# override these with their own `author` and `license` fields.
+#
+# author: Your Name
+# license: CC BY-NC 4.0
+author: ""
+license: ""
+
+# Combine continuous shooting bursts into a single gallery cover. Individual
+# collections can override this with `combine_bursts: false`.
+combine_bursts: true
 
 # Default layout of all collections
 layout:

@@ -11,10 +11,10 @@ import (
 
 func collectHDRListedPaths(t *testing.T, db *image.Database, query string, stackHDR bool) []string {
 	t.Helper()
-	return collectHDRListedPathsWithExpand(t, db, query, stackHDR, "")
+	return collectHDRListedPathsWithOptions(t, db, query, stackHDR, "", false)
 }
 
-func collectHDRListedPathsWithExpand(t *testing.T, db *image.Database, query string, stackHDR bool, expandGroup string) []string {
+func collectHDRListedPathsWithOptions(t *testing.T, db *image.Database, query string, stackHDR bool, expandGroup string, unstackBursts bool) []string {
 	t.Helper()
 
 	parsed, err := search.Parse(query)
@@ -31,6 +31,7 @@ func collectHDRListedPathsWithExpand(t *testing.T, db *image.Database, query str
 		Expression:     expr,
 		StackHDR:       stackHDR,
 		ExpandHDRGroup: expandGroup,
+		UnstackBursts:  unstackBursts,
 	})
 	for result := range results {
 		path, ok := db.GetPathFromId(result.Id)
@@ -94,11 +95,12 @@ func TestListHDRQualifier(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name        string
-		query       string
-		stackHDR    bool
-		expandGroup string
-		expect      []string
+		name          string
+		query         string
+		stackHDR      bool
+		expandGroup   string
+		unstackBursts bool
+		expect        []string
 	}{
 		{
 			name:     "stacks true filter to leaders and in-camera HDR",
@@ -148,11 +150,17 @@ func TestListHDRQualifier(t *testing.T) {
 			expandGroup: "bracket-1",
 			expect:      []string{"/photos/continuous-leader.jpg", "/photos/hdr-leader.jpg", "/photos/hdr-member.jpg", "/photos/in-camera.jpg", "/photos/normal.jpg"},
 		},
+		{
+			name:          "unstacked bursts keep frames separate while HDR stays stacked",
+			stackHDR:      true,
+			unstackBursts: true,
+			expect:        []string{"/photos/continuous-leader.jpg", "/photos/continuous-member.jpg", "/photos/hdr-leader.jpg", "/photos/in-camera.jpg", "/photos/normal.jpg"},
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			paths := collectHDRListedPathsWithExpand(t, db, tc.query, tc.stackHDR, tc.expandGroup)
+			paths := collectHDRListedPathsWithOptions(t, db, tc.query, tc.stackHDR, tc.expandGroup, tc.unstackBursts)
 			if !slices.Equal(paths, tc.expect) {
 				t.Fatalf("query %q paths = %v, want %v", tc.query, paths, tc.expect)
 			}

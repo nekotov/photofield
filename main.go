@@ -1184,6 +1184,35 @@ func (*Api) GetScenesSceneIdDates(w http.ResponseWriter, r *http.Request, sceneI
 	binary.Write(w, binary.LittleEndian, timestamps)
 }
 
+func (*Api) GetScenesSceneIdGroupMarks(w http.ResponseWriter, r *http.Request) {
+	sceneId := chi.URLParam(r, "scene_id")
+	scene := sceneSource.GetSceneById(sceneId, imageSource)
+	if scene == nil {
+		problem(w, r, http.StatusBadRequest, "Scene not found")
+		return
+	}
+	q := r.URL.Query()
+	value := func(name string) float64 {
+		v, _ := strconv.ParseFloat(q.Get(name), 64)
+		return v
+	}
+	bounds := render.Rect{
+		X: value("x"),
+		Y: value("y"),
+		W: value("w"),
+		H: value("h"),
+	}
+	marks := []render.GroupMark{}
+	if source, ok := scene.RegionSource.(render.GroupMarkSource); ok {
+		marks = source.GetGroupMarksFromBounds(bounds, scene)
+	}
+	respond(w, r, http.StatusOK, struct {
+		Items []render.GroupMark `json:"items"`
+	}{
+		Items: marks,
+	})
+}
+
 func (*Api) GetScenesSceneIdRegions(w http.ResponseWriter, r *http.Request, sceneId openapi.SceneId, params openapi.GetScenesSceneIdRegionsParams) {
 
 	scene := sceneSource.GetSceneById(string(sceneId), imageSource)
@@ -2030,7 +2059,9 @@ func applyConfig(appConfig *AppConfig) {
 	go func(service *hdr.Service) {
 		if err := service.Detect(); err != nil {
 			log.Printf("hdr: startup detection failed: %v", err)
+			return
 		}
+		imageSource.ClearInfoCache()
 	}(globalHDR)
 
 	geotagConcurrency := appConfig.Media.ExifToolCount
@@ -2585,6 +2616,7 @@ func main() {
 		r.Get("/files/{id}/hdr.dng", api.GetFileMergedDNG)
 		r.Get("/files/{id}/hdr.tif", api.GetFileHDRTIFF)
 		r.Get("/files/{id}/hdr.jpg", api.GetFileHDRJPEG)
+		r.Get("/scenes/{scene_id}/group-marks", api.GetScenesSceneIdGroupMarks)
 		r.Mount("/", openapi.Handler(&api))
 		r.Mount("/metrics", promhttp.Handler())
 		r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {

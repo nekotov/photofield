@@ -108,6 +108,27 @@ func TestDetectGroupsSkipsLoneBracketFrame(t *testing.T) {
 	}
 }
 
+func TestDetectGroupsContinuousModeBracket(t *testing.T) {
+	base := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	mode := "Continuous - Speed/Advance Priority"
+	rows := []image.BracketMetaRow{
+		testRow(1, base, mode, 1, 0, 0),
+		testRow(2, base.Add(time.Second), mode, 2, 0, -3),
+		testRow(3, base.Add(2*time.Second), mode, 3, 0, 3),
+	}
+
+	groups := DetectGroups(rows, []string{".arw"})
+	if len(groups) != 1 {
+		t.Fatalf("expected 1 group, got %d", len(groups))
+	}
+	if groups[0].Kind != image.BracketKindBracket {
+		t.Fatalf("expected bracket group, got %q", groups[0].Kind)
+	}
+	if len(groups[0].Members) != 3 {
+		t.Fatalf("expected 3 members, got %d", len(groups[0].Members))
+	}
+}
+
 func TestDetectGroupsContinuousSequenceSameTimestamp(t *testing.T) {
 	base := time.Date(2026, 11, 28, 10, 35, 41, 0, time.UTC)
 	mode := "Continuous - Speed/Advance Priority"

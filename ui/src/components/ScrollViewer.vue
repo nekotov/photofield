@@ -40,6 +40,22 @@
       :loading="scene?.loading"
     ></Spinner>
 
+    <div v-if="!region && groupMarks.length" class="group-marks">
+      <div
+        v-for="mark in groupMarks"
+        :key="mark.id"
+        class="group-mark"
+        :style="groupMarkStyle(mark)"
+      >
+        <span
+          class="group-ribbon"
+          :class="{ continuous: mark.kind === 'continuous' }"
+        >
+          {{ mark.kind === 'continuous' ? 'BURST' : 'HDR' }}
+        </span>
+      </div>
+    </div>
+
     <DateStrip
       v-if="!isShuffleSort"
       class="date-strip"
@@ -77,7 +93,7 @@
 <script setup>
 import { useEventBus, watchDebounced } from '@vueuse/core';
 import { computed, nextTick, onMounted, onUnmounted, ref, toRefs, watch } from 'vue';
-import { getRegion, getRegions, useScene, useApi, getRegionClosestTo } from '../api';
+import { getRegion, getRegions, getGroupMarks, useScene, useApi, getRegionClosestTo } from '../api';
 import { useSeekableRegion, useViewport, useContextMenu, useTags, useTimestamps, useTimestampsDate, useRegion, useRegionZoom } from '../use.js';
 import DateStrip from './DateStrip.vue';
 import RegionMenu from './RegionMenu.vue';
@@ -223,6 +239,59 @@ const { region: preloadRegion } = useRegion({ scene, id: preloadRegionId });
 const preloadView = computed(() => {
   if (!preloadRegion.value) return null;
   return preloadRegion.value.bounds;
+});
+
+const groupMarks = ref([]);
+let groupMarksRequest = 0;
+
+const updateGroupMarks = async () => {
+  const currentScene = scene.value;
+  const view = lastView.value;
+  if (!currentScene || currentScene.loading || !view || view.w <= 0 || view.h <= 0) {
+    groupMarks.value = [];
+    return;
+  }
+
+  const request = ++groupMarksRequest;
+  try {
+    const marks = await getGroupMarks(
+      currentScene.id,
+      view.x,
+      view.y,
+      view.w,
+      view.h,
+    );
+    if (request === groupMarksRequest) {
+      groupMarks.value = marks || [];
+    }
+  } catch (e) {
+    if (request === groupMarksRequest) {
+      groupMarks.value = [];
+    }
+  }
+};
+
+const groupMarkStyle = (mark) => {
+  if (!lastView.value || !viewport.width.value) return { display: 'none' };
+  const view = getScreenView(mark.bounds);
+  return {
+    left: view.x + 'px',
+    top: view.y + 'px',
+  };
+};
+
+watchDebounced(lastView, updateGroupMarks, { debounce: 150 });
+
+watch(scene, (newScene) => {
+  if (newScene && !newScene.loading) {
+    updateGroupMarks();
+  } else {
+    groupMarks.value = [];
+  }
+});
+
+watch([viewport.width, viewport.height], () => {
+  updateGroupMarks();
 });
 
 watch(region, async newRegion => {
@@ -708,6 +777,36 @@ defineExpose({
   left: calc(50% - var(--size)/2);
   width: var(--size);
   height: var(--size);
+}
+
+.group-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.group-mark {
+  position: absolute;
+  pointer-events: none;
+}
+
+.group-ribbon {
+  display: block;
+  padding: 2px 7px;
+  background: #ffb300;
+  color: #111;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+.group-ribbon.continuous {
+  background: #7fc8ff;
 }
 
 </style>

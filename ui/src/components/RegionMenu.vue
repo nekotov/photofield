@@ -152,11 +152,10 @@
     <!-- <pre>{{ region }}</pre> -->
   </ui-card>
   <sequence-dialog
-    v-if="showSequence && region?.data?.hdr"
     v-model="showSequence"
-    :file-id="region.data.id"
-    :kind="region.data.hdr.kind"
-    :member-count="region.data.hdr.member_count"
+    :file-id="region?.data?.id"
+    :kind="region?.data?.hdr?.kind"
+    :member-count="region?.data?.hdr?.member_count"
   ></sequence-dialog>
 </template>
 

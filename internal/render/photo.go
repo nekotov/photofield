@@ -239,6 +239,7 @@ func (photo *Photo) Draw(ctx context.Context, config *Render, scene *Scene, c *c
 		style := c.Style
 		style.FillColor = canvas.Red
 		photo.Sprite.DrawWithStyle(c, style)
+		return
 	}
 
 }

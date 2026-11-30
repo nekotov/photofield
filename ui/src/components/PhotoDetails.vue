@@ -147,11 +147,10 @@
       ></Map>
     </dl>
     <sequence-dialog
-      v-if="showSequence && photo?.hdr"
       v-model="showSequence"
-      :file-id="photo.id"
-      :kind="photo.hdr.kind"
-      :member-count="photo.hdr.member_count"
+      :file-id="photo?.id"
+      :kind="photo?.hdr?.kind"
+      :member-count="photo?.hdr?.member_count"
     ></sequence-dialog>
   </div>
 </template>

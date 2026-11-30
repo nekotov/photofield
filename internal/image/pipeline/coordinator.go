@@ -132,6 +132,11 @@ func RunMetadata(ctx context.Context, cfg Config, t *task.Task) error {
 		if err := cfg.BracketDetector.Detect(); err != nil {
 			log.Printf("index error: bracket detection: %v", err)
 		}
+		// Group membership is included in cached Info values now, so refresh
+		// them after detection.
+		if cfg.InvalidateInfoCache != nil {
+			cfg.InvalidateInfoCache()
+		}
 	}
 	return nil
 }

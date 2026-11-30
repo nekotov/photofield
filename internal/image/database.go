@@ -1207,8 +1207,11 @@ func (source *Database) Get(id ImageId) (InfoResult, bool) {
 			CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
 				THEN infos.latitude ELSE derived_latitude END,
 			CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
-				THEN infos.longitude ELSE derived_longitude END
+				THEN infos.longitude ELSE derived_longitude END,
+			COALESCE(bracket_groups.kind, ''),
+			COALESCE(bracket_groups.member_count, 0)
 		FROM infos
+		LEFT JOIN bracket_groups ON bracket_groups.file_id = infos.id
 		WHERE id == ?;`)
 	defer stmt.Reset()
 
@@ -1241,6 +1244,9 @@ func (source *Database) Get(id ImageId) (InfoResult, bool) {
 		info.LatLng = s2.LatLngFromDegrees(stmt.ColumnFloat(5), stmt.ColumnFloat(6))
 	}
 
+	info.GroupKind = stmt.ColumnText(7)
+	info.GroupMemberCount = stmt.ColumnInt(8)
+
 	return info, true
 }
 
@@ -1256,8 +1262,11 @@ func (source *Database) GetBatch(ids []ImageId) <-chan InfoListResult {
 			CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL
 				THEN latitude ELSE derived_latitude END,
 			CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL
-				THEN longitude ELSE derived_longitude END
+				THEN longitude ELSE derived_longitude END,
+			COALESCE(bracket_groups.kind, ''),
+			COALESCE(bracket_groups.member_count, 0)
 		FROM infos
+		LEFT JOIN bracket_groups ON bracket_groups.file_id = infos.id
 		WHERE id IN (`
 
 		length := len(ids)
@@ -1305,6 +1314,9 @@ func (source *Database) GetBatch(ids []ImageId) <-chan InfoListResult {
 			} else {
 				info.LatLng = s2.LatLngFromDegrees(stmt.ColumnFloat(7), stmt.ColumnFloat(8))
 			}
+
+			info.GroupKind = stmt.ColumnText(9)
+			info.GroupMemberCount = stmt.ColumnInt(10)
 
 			out <- info
 		}

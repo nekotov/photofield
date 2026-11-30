@@ -314,6 +314,29 @@ func (regionSource PhotoRegionSource) GetRegionsFromBounds(rect render.Rect, sce
 	return regions
 }
 
+// GetGroupMarksFromBounds returns lightweight HDR/continuous markers for the
+// browser overlay without constructing full region responses.
+func (regionSource PhotoRegionSource) GetGroupMarksFromBounds(rect render.Rect, scene *render.Scene) []render.GroupMark {
+	marks := make([]render.GroupMark, 0)
+	for photo := range scene.GetVisiblePhotoRefs(context.TODO(), rect, 0) {
+		info := regionSource.Source.GetInfo(photo.Photo.Id)
+		if info.GroupKind == "" {
+			continue
+		}
+		bounds := photo.Photo.Sprite.Rect
+		if bounds.W <= 0 || bounds.H <= 0 {
+			continue
+		}
+		marks = append(marks, render.GroupMark{
+			Id:          int(photo.Photo.Id),
+			Bounds:      bounds,
+			Kind:        info.GroupKind,
+			MemberCount: info.GroupMemberCount,
+		})
+	}
+	return marks
+}
+
 func (regionSource PhotoRegionSource) GetRegionsFromImageId(id image.ImageId, scene *render.Scene, regionConfig render.RegionConfig) []render.Region {
 	regions := make([]render.Region, 0)
 	max := regionConfig.Limit

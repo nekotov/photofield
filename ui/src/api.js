@@ -102,6 +102,13 @@ export async function getRegionClosestTo(sceneId, x, y) {
   return response.items[0];
 }
 
+export async function getGroupMarks(sceneId, x, y, w, h) {
+  if (!sceneId) return [];
+  const params = qs.stringify({ x, y, w, h });
+  const response = await get(`/scenes/${sceneId}/group-marks?${params}`);
+  return response.items || [];
+}
+
 export async function getRegion(sceneId, id) {
   return get(`/scenes/${sceneId}/regions/${id}`);
 }

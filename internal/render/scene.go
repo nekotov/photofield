@@ -74,6 +74,21 @@ type RegionConfig struct {
 	Minimal bool // When true, only populate essential fields (id, bounds)
 }
 
+// GroupMark describes a visible HDR or continuous group member for the
+// browser-side ribbon overlay.
+type GroupMark struct {
+	Id          int    `json:"id"`
+	Bounds      Rect   `json:"bounds"`
+	Kind        string `json:"kind"`
+	MemberCount int    `json:"member_count"`
+}
+
+// GroupMarkSource is implemented by region sources that can expose group
+// membership without building full region data.
+type GroupMarkSource interface {
+	GetGroupMarksFromBounds(Rect, *Scene) []GroupMark
+}
+
 type Fonts struct {
 	Main   canvas.FontFamily
 	Header canvas.FontFace

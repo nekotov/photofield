@@ -23,6 +23,11 @@ type Info struct {
 	// Bracket contains transient metadata populated during EXIF decoding. It is
 	// persisted separately in the bracket_meta table, not in infos.
 	Bracket BracketMeta
+
+	// GroupKind and GroupMemberCount describe the HDR/continuous group this
+	// file belongs to. They are populated on reads from bracket_groups.
+	GroupKind        string
+	GroupMemberCount int
 }
 
 const earthRadiusKm = 6371.01

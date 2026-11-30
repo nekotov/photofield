@@ -48,12 +48,14 @@ func DetectGroups(rows []image.BracketMetaRow, imageExtensions []string) []Group
 	bursts := splitBursts(rows)
 	groups := make([]Group, 0, len(bursts))
 	for _, burst := range bursts {
-		if group, ok := groupContinuous(burst); ok {
+		// Check for an exposure bracket first. Some cameras report a
+		// continuous drive mode for bracketed frames too; exposure metadata
+		// must win over the release-mode label.
+		if group, ok := groupBurst(burst); ok {
 			groups = append(groups, group)
 			continue
 		}
-		group, ok := groupBurst(burst)
-		if ok {
+		if group, ok := groupContinuous(burst); ok {
 			groups = append(groups, group)
 		}
 	}

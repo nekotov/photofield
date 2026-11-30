@@ -12,6 +12,23 @@ type String struct {
 
 type Strings []String
 
+func (q *Query) ExpressionString(key string) (f String) {
+	values := q.QualifierTerms(key)
+	if len(values) == 0 {
+		return
+	}
+
+	value := values[0]
+	f.Present = true
+	f.Name = key
+	f.Value = value.Qualifier.Value
+	f.Token = value.Token()
+	if f.Value == "" {
+		f.Error = fmt.Errorf("value cannot be empty")
+	}
+	return
+}
+
 func (q *Query) ExpressionEnum(key string, validValues []string) (f String) {
 	values := q.QualifierTerms(key)
 	if len(values) == 0 {

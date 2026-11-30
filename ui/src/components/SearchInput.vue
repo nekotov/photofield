@@ -257,6 +257,11 @@ const hdrQualifier = {
   },
 }
 
+const groupQualifier = {
+  name: "group",
+  regex: /group:([^\s]+)/,
+}
+
 const qualifiers = [
   createdAfterQualifier,
   createdBeforeQualifier,
@@ -266,6 +271,7 @@ const qualifiers = [
   imageIdQualifier,
   faceIdQualifier,
   hdrQualifier,
+  groupQualifier,
 ];
 
 const extract = (qualifier) => {

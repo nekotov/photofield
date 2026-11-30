@@ -40,7 +40,11 @@
       :loading="scene?.loading"
     ></Spinner>
 
-    <div v-if="!region && groupMarks.length" class="group-marks">
+    <div
+      v-if="!region && groupMarks.length"
+      class="group-marks"
+      :style="{ transform: `translate(0, ${nativeScrollY + scrollDelta * scrollDt}px)` }"
+    >
       <div
         v-for="mark in groupMarks"
         :key="mark.id"
@@ -272,11 +276,19 @@ const updateGroupMarks = async () => {
 };
 
 const groupMarkStyle = (mark) => {
+  if (nativeScroll.value) {
+    const currentView = view.value;
+    if (!currentView || currentView.w <= 0) return { display: 'none' };
+    return {
+      left: (mark.bounds.x - currentView.x) + 'px',
+      top: (mark.bounds.y - currentView.y) + 'px',
+    };
+  }
   if (!lastView.value || !viewport.width.value) return { display: 'none' };
-  const view = getScreenView(mark.bounds);
+  const screenView = getScreenView(mark.bounds);
   return {
-    left: view.x + 'px',
-    top: view.y + 'px',
+    left: screenView.x + 'px',
+    top: screenView.y + 'px',
   };
 };
 
@@ -785,6 +797,7 @@ defineExpose({
   overflow: hidden;
   pointer-events: none;
   z-index: 2;
+  will-change: transform;
 }
 
 .group-mark {

@@ -2422,7 +2422,8 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			joinEmbeddings = true
 		}
 
-		joinHDR := options.StackHDR || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
+		groupFilter := options.Expression.Group.Present && options.Expression.Group.Error == nil
+		joinHDR := options.StackHDR || groupFilter || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
 
 		joinFaces := false
 		var femb []float32
@@ -2482,7 +2483,7 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			sql += `
 				WHERE true
 			`
-			if options.StackHDR {
+			if options.StackHDR && !groupFilter {
 				sql += `
 					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
 				`
@@ -2545,6 +2546,12 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 				}
 				sql += `
 					)
+				`
+			}
+
+			if groupFilter {
+				sql += `
+					AND hdr_group.group_id = :group_id
 				`
 			}
 
@@ -2636,6 +2643,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 
 		for _, filename := range filenames {
 			stmt.BindText(bindIndex, filenameToLikePattern(filename))
+			bindIndex++
+		}
+
+		if groupFilter {
+			stmt.BindText(bindIndex, options.Expression.Group.Value)
 			bindIndex++
 		}
 
@@ -2925,7 +2937,8 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 
 		sql := ""
 
-		joinHDR := options.StackHDR || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
+		groupFilter := options.Expression.Group.Present && options.Expression.Group.Error == nil
+		joinHDR := options.StackHDR || groupFilter || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
 
 		sql += `
 			SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset,
@@ -2959,7 +2972,12 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 		sql += `
 			)
 		`
-		if options.StackHDR {
+		if groupFilter {
+			sql += `
+				AND hdr_group.group_id = :group_id
+			`
+		}
+		if options.StackHDR && !groupFilter {
 			sql += `
 				AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
 			`
@@ -3013,6 +3031,11 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 
 		for _, dir := range dirs {
 			stmt.BindText(bindIndex, dir+"%")
+			bindIndex++
+		}
+
+		if groupFilter {
+			stmt.BindText(bindIndex, options.Expression.Group.Value)
 			bindIndex++
 		}
 

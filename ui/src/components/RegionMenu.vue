@@ -90,7 +90,15 @@
           {{ bracketDownloadLabel }}
         </ui-nav-item>
         <ui-item
-          v-if="region.data.hdr && region.data.hdr.member_count > 1"
+          v-if="frameViewLink"
+          class="routerlink"
+        >
+          <router-link :to="frameViewLink" @click="$emit('close')">
+            View all {{ region.data.hdr.member_count }} frames
+          </router-link>
+        </ui-item>
+        <ui-item
+          v-else-if="region.data.hdr && region.data.hdr.member_count > 1"
           @click="showSequence = true"
         >
           View all {{ region.data.hdr.member_count }} frames
@@ -195,6 +203,19 @@ export default {
       url.pathname = url.pathname.replace(/(.*\/collections\/[^/]+)\/.*$/, "$1");
       return url.toString();
     });
+    const frameViewLink = computed(() => {
+      const group = props.region?.data?.hdr;
+      if (!group || group.kind !== 'continuous' || !group.group_id) return null;
+      return {
+        name: "collection",
+        params: { collectionId: route.params.collectionId },
+        query: {
+          ...route.query,
+          f: undefined,
+          search: `group:${group.group_id}`,
+        },
+      };
+    });
     const similarImagesLink = computed(() => {
       const id = props.region?.data?.id;
       if (!id) return null;
@@ -225,6 +246,7 @@ export default {
       viewer,
       viewport,
       albumUrl,
+      frameViewLink,
       similarImagesLink,
       similarFacesLink,
     }

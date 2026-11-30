@@ -121,8 +121,15 @@
           >
             {{ bracketDownloadLabel }}
           </a>
+          <router-link
+            v-if="frameViewLink"
+            class="photo-action"
+            :to="frameViewLink"
+          >
+            View all {{ photo.hdr.member_count }} frames
+          </router-link>
           <button
-            v-if="photo.hdr.member_count > 1"
+            v-else-if="photo.hdr.member_count > 1"
             type="button"
             class="photo-action"
             @click="showSequence = true"
@@ -161,6 +168,7 @@ import dateFormat from 'date-fns/format';
 import dateParseISO from 'date-fns/parseISO';
 import { computed, ref, toRefs } from 'vue';
 import { useRegion, useRegionTags } from '../use';
+import { useRoute } from 'vue-router';
 import DetailItem from './DetailItem.vue';
 import Map from './Map.vue';
 import Tags from './Tags.vue';
@@ -190,6 +198,21 @@ const tagsSupported = computed(() => capabilities.value?.tags?.supported);
 const background = ref(null);
 const container = ref(null);
 const showSequence = ref(false);
+const route = useRoute();
+
+const frameViewLink = computed(() => {
+  const group = photo.value?.hdr;
+  if (!group || group.kind !== 'continuous' || !group.group_id) return null;
+  return {
+    name: 'collection',
+    params: { collectionId: route.params.collectionId },
+    query: {
+      ...route.query,
+      f: undefined,
+      search: `group:${group.group_id}`,
+    },
+  };
+});
 
 useSwipe(container, {
   onSwipeEnd(event, direction) {

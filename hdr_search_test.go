@@ -109,6 +109,18 @@ func TestListHDRQualifier(t *testing.T) {
 			stackHDR: false,
 			expect:   []string{"/photos/continuous-leader.jpg", "/photos/continuous-member.jpg", "/photos/normal.jpg"},
 		},
+		{
+			name:     "continuous group expands album instead of stacking",
+			query:    "group:continuous-1",
+			stackHDR: true,
+			expect:   []string{"/photos/continuous-leader.jpg", "/photos/continuous-member.jpg"},
+		},
+		{
+			name:     "bracket group expands even when stacking is enabled",
+			query:    "group:bracket-1",
+			stackHDR: true,
+			expect:   []string{"/photos/hdr-leader.jpg", "/photos/hdr-member.jpg"},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -118,5 +130,63 @@ func TestListHDRQualifier(t *testing.T) {
 				t.Fatalf("query %q paths = %v, want %v", tc.query, paths, tc.expect)
 			}
 		})
+	}
+}
+
+func TestListGroupQualifierMultipleDirs(t *testing.T) {
+	db := image.NewDatabase(filepath.Join(t.TempDir(), "photofield.db"), migrations)
+	defer db.Close()
+
+	paths := []string{"/photos/leader.jpg", "/other/member.jpg"}
+	for _, path := range paths {
+		if err := db.Write(path, image.Info{}, image.AppendPath); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	<-db.CommitBarrier()
+
+	ids := make(map[string]image.ImageId, len(paths))
+	infos, _ := db.List([]string{"/photos", "/other"}, image.ListOptions{})
+	for info := range infos {
+		path, ok := db.GetPathFromId(info.Id)
+		if !ok {
+			t.Fatalf("missing path for image id %d", info.Id)
+		}
+		ids[path] = info.Id
+	}
+
+	leaderId := ids["/photos/leader.jpg"]
+	if err := db.ReplaceBracketGroups([]image.BracketGroupRecord{
+		{FileId: leaderId, GroupId: "continuous-multi", LeaderId: leaderId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
+		{FileId: ids["/other/member.jpg"], GroupId: "continuous-multi", LeaderId: leaderId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
+	}); err != nil {
+		t.Fatalf("replace bracket groups: %v", err)
+	}
+
+	parsed, err := search.Parse("group:continuous-multi")
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	expr, err := parsed.Expression()
+	if err != nil {
+		t.Fatalf("expression: %v", err)
+	}
+
+	var listed []string
+	results, _ := db.List([]string{"/photos", "/other"}, image.ListOptions{
+		Expression: expr,
+		StackHDR:   true,
+	})
+	for result := range results {
+		path, ok := db.GetPathFromId(result.Id)
+		if !ok {
+			t.Fatalf("missing path for image id %d", result.Id)
+		}
+		listed = append(listed, path)
+	}
+	slices.Sort(listed)
+	slices.Sort(paths)
+	if !slices.Equal(listed, paths) {
+		t.Fatalf("group paths = %v, want %v", listed, paths)
 	}
 }

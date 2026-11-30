@@ -133,6 +133,7 @@ type Scene struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	Search        string         `json:"search,omitempty"`
 	SearchTokens  []search.Token `json:"search_tokens,omitempty"`
+	ExpandGroup   string         `json:"expand_group,omitempty"`
 	Loading       bool           `json:"loading"`
 	LoadCount     int            `json:"load_count,omitempty"`
 	LoadUnit      string         `json:"load_unit,omitempty"`

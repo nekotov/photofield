@@ -446,6 +446,9 @@ func (*Api) PostScenes(w http.ResponseWriter, r *http.Request) {
 	if data.Search != nil {
 		sceneConfig.Scene.Search = string(*data.Search)
 	}
+	if data.ExpandGroup != nil {
+		sceneConfig.Scene.ExpandGroup = string(*data.ExpandGroup)
+	}
 
 	scene := sceneSource.Add(sceneConfig, imageSource)
 
@@ -469,6 +472,9 @@ func (*Api) GetScenes(w http.ResponseWriter, r *http.Request, params openapi.Get
 	}
 	if params.Search != nil {
 		sceneConfig.Scene.Search = string(*params.Search)
+	}
+	if params.ExpandGroup != nil {
+		sceneConfig.Scene.ExpandGroup = string(*params.ExpandGroup)
 	}
 	if params.Tweaks != nil {
 		sceneConfig.Layout.Tweaks = string(*params.Tweaks)

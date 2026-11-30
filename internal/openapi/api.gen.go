@@ -121,6 +121,9 @@ type EventsList struct {
 	Items *[]EventSummary `json:"items,omitempty"`
 }
 
+// ExpandGroup defines model for ExpandGroup.
+type ExpandGroup string
+
 // A validated and typed search query expression, types omitted as this is subject to many changes.
 type Expression map[string]interface{}
 
@@ -325,6 +328,7 @@ type SceneId string
 // SceneParams defines model for SceneParams.
 type SceneParams struct {
 	CollectionId   CollectionId   `json:"collection_id"`
+	ExpandGroup    *ExpandGroup   `json:"expand_group,omitempty"`
 	ImageHeight    *ImageHeight   `json:"image_height,omitempty"`
 	Layout         LayoutType     `json:"layout"`
 	Search         *Search        `json:"search,omitempty"`
@@ -511,8 +515,11 @@ type GetScenesParams struct {
 	Layout         *LayoutType     `json:"layout,omitempty"`
 	Sort           *Sort           `json:"sort,omitempty"`
 	Search         *Search         `json:"search,omitempty"`
-	Tweaks         *Tweaks         `json:"tweaks,omitempty"`
-	Limit          *Limit          `json:"limit,omitempty"`
+
+	// Expand one HDR/continuous group inline in the gallery
+	ExpandGroup *ExpandGroup `json:"expand_group,omitempty"`
+	Tweaks      *Tweaks      `json:"tweaks,omitempty"`
+	Limit       *Limit       `json:"limit,omitempty"`
 }
 
 // PostScenesJSONBody defines parameters for PostScenes.
@@ -1321,6 +1328,17 @@ func (siw *ServerInterfaceWrapper) GetScenes(w http.ResponseWriter, r *http.Requ
 	err = runtime.BindQueryParameter("form", true, false, "search", r.URL.Query(), &params.Search)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Invalid format for parameter search: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "expand_group" -------------
+	if paramValue := r.URL.Query().Get("expand_group"); paramValue != "" {
+
+	}
+
+	err = runtime.BindQueryParameter("form", true, false, "expand_group", r.URL.Query(), &params.ExpandGroup)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid format for parameter expand_group: %s", err), http.StatusBadRequest)
 		return
 	}
 

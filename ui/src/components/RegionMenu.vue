@@ -211,8 +211,8 @@ export default {
         params: { collectionId: route.params.collectionId },
         query: {
           ...route.query,
-          f: undefined,
-          search: `group:${group.group_id}`,
+          f: props.region?.data?.id,
+          expand: group.group_id,
         },
       };
     });

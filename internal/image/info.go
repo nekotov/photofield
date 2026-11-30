@@ -24,8 +24,10 @@ type Info struct {
 	// persisted separately in the bracket_meta table, not in infos.
 	Bracket BracketMeta
 
-	// GroupKind and GroupMemberCount describe the HDR/continuous group this
-	// file belongs to. They are populated on reads from bracket_groups.
+	// GroupId, GroupKind and GroupMemberCount describe the HDR/continuous
+	// group this file belongs to. They are populated on reads from
+	// bracket_groups.
+	GroupId          string
 	GroupKind        string
 	GroupMemberCount int
 }

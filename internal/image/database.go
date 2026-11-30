@@ -73,6 +73,9 @@ type ListOptions struct {
 	// StackHDR hides non-leader members of HDR and continuous groups so the
 	// gallery shows one cover instead of every exposure or burst frame.
 	StackHDR bool
+	// ExpandHDRGroup overrides stacking for one group, showing all of its
+	// members inline in the gallery.
+	ExpandHDRGroup string
 }
 
 type DirsFunc func(dirs []string)
@@ -1209,7 +1212,8 @@ func (source *Database) Get(id ImageId) (InfoResult, bool) {
 			CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
 				THEN infos.longitude ELSE derived_longitude END,
 			COALESCE(bracket_groups.kind, ''),
-			COALESCE(bracket_groups.member_count, 0)
+			COALESCE(bracket_groups.member_count, 0),
+			COALESCE(bracket_groups.group_id, '')
 		FROM infos
 		LEFT JOIN bracket_groups ON bracket_groups.file_id = infos.id
 		WHERE id == ?;`)
@@ -1246,6 +1250,7 @@ func (source *Database) Get(id ImageId) (InfoResult, bool) {
 
 	info.GroupKind = stmt.ColumnText(7)
 	info.GroupMemberCount = stmt.ColumnInt(8)
+	info.GroupId = stmt.ColumnText(9)
 
 	return info, true
 }
@@ -1264,7 +1269,8 @@ func (source *Database) GetBatch(ids []ImageId) <-chan InfoListResult {
 			CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL
 				THEN longitude ELSE derived_longitude END,
 			COALESCE(bracket_groups.kind, ''),
-			COALESCE(bracket_groups.member_count, 0)
+			COALESCE(bracket_groups.member_count, 0),
+			COALESCE(bracket_groups.group_id, '')
 		FROM infos
 		LEFT JOIN bracket_groups ON bracket_groups.file_id = infos.id
 		WHERE id IN (`
@@ -1317,6 +1323,7 @@ func (source *Database) GetBatch(ids []ImageId) <-chan InfoListResult {
 
 			info.GroupKind = stmt.ColumnText(9)
 			info.GroupMemberCount = stmt.ColumnInt(10)
+			info.GroupId = stmt.ColumnText(11)
 
 			out <- info
 		}
@@ -2423,6 +2430,7 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 		}
 
 		groupFilter := options.Expression.Group.Present && options.Expression.Group.Error == nil
+		expandHDR := options.StackHDR && !groupFilter && options.ExpandHDRGroup != ""
 		joinHDR := options.StackHDR || groupFilter || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
 
 		joinFaces := false
@@ -2483,7 +2491,7 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			sql += `
 				WHERE true
 			`
-			if options.StackHDR && !groupFilter {
+			if options.StackHDR && !groupFilter && !expandHDR {
 				sql += `
 					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
 				`
@@ -2552,6 +2560,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			if groupFilter {
 				sql += `
 					AND hdr_group.group_id = :group_id
+				`
+			}
+			if expandHDR {
+				sql += `
+					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.group_id = :expand_group_id)
 				`
 			}
 
@@ -2648,6 +2661,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 
 		if groupFilter {
 			stmt.BindText(bindIndex, options.Expression.Group.Value)
+			bindIndex++
+		}
+
+		if expandHDR {
+			stmt.BindText(bindIndex, options.ExpandHDRGroup)
 			bindIndex++
 		}
 
@@ -2938,6 +2956,7 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 		sql := ""
 
 		groupFilter := options.Expression.Group.Present && options.Expression.Group.Error == nil
+		expandHDR := options.StackHDR && !groupFilter && options.ExpandHDRGroup != ""
 		joinHDR := options.StackHDR || groupFilter || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
 
 		sql += `
@@ -2978,9 +2997,15 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			`
 		}
 		if options.StackHDR && !groupFilter {
-			sql += `
-				AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
-			`
+			if expandHDR {
+				sql += `
+					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id OR hdr_group.group_id = :expand_group_id)
+				`
+			} else {
+				sql += `
+					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
+				`
+			}
 		}
 		if options.Expression.HDR.Present && options.Expression.HDR.Error == nil {
 			if options.Expression.HDR.Value {
@@ -3036,6 +3061,11 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 
 		if groupFilter {
 			stmt.BindText(bindIndex, options.Expression.Group.Value)
+			bindIndex++
+		}
+
+		if expandHDR {
+			stmt.BindText(bindIndex, options.ExpandHDRGroup)
 			bindIndex++
 		}
 

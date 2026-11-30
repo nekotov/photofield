@@ -167,6 +167,12 @@ paths:
           schema:
             $ref: "#/components/schemas/Search"
 
+        - name: expand_group
+          in: query
+          description: Expand one HDR/continuous group inline in the gallery
+          schema:
+            $ref: "#/components/schemas/ExpandGroup"
+
         - name: tweaks
           in: query
           schema:
@@ -1324,6 +1330,9 @@ components:
         filename:
           type: string
 
+    ExpandGroup:
+      type: string
+
     SceneParams:
       type: object
       required:
@@ -1346,6 +1355,8 @@ components:
           $ref: "#/components/schemas/LayoutType"
         search:
           $ref: "#/components/schemas/Search"
+        expand_group:
+          $ref: "#/components/schemas/ExpandGroup"
         sort:
           $ref: "#/components/schemas/Sort"
           

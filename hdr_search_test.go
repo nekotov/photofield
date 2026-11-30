@@ -11,6 +11,11 @@ import (
 
 func collectHDRListedPaths(t *testing.T, db *image.Database, query string, stackHDR bool) []string {
 	t.Helper()
+	return collectHDRListedPathsWithExpand(t, db, query, stackHDR, "")
+}
+
+func collectHDRListedPathsWithExpand(t *testing.T, db *image.Database, query string, stackHDR bool, expandGroup string) []string {
+	t.Helper()
 
 	parsed, err := search.Parse(query)
 	if err != nil {
@@ -23,8 +28,9 @@ func collectHDRListedPaths(t *testing.T, db *image.Database, query string, stack
 
 	var paths []string
 	results, _ := db.List([]string{"/photos"}, image.ListOptions{
-		Expression: expr,
-		StackHDR:   stackHDR,
+		Expression:     expr,
+		StackHDR:       stackHDR,
+		ExpandHDRGroup: expandGroup,
 	})
 	for result := range results {
 		path, ok := db.GetPathFromId(result.Id)
@@ -80,10 +86,11 @@ func TestListHDRQualifier(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name     string
-		query    string
-		stackHDR bool
-		expect   []string
+		name        string
+		query       string
+		stackHDR    bool
+		expandGroup string
+		expect      []string
 	}{
 		{
 			name:     "stacks true filter to leaders and in-camera HDR",
@@ -121,11 +128,23 @@ func TestListHDRQualifier(t *testing.T) {
 			stackHDR: true,
 			expect:   []string{"/photos/hdr-leader.jpg", "/photos/hdr-member.jpg"},
 		},
+		{
+			name:        "continuous expand shows frames inline",
+			stackHDR:    true,
+			expandGroup: "continuous-1",
+			expect:      []string{"/photos/continuous-leader.jpg", "/photos/continuous-member.jpg", "/photos/hdr-leader.jpg", "/photos/in-camera.jpg", "/photos/normal.jpg"},
+		},
+		{
+			name:        "bracket expand shows frames inline",
+			stackHDR:    true,
+			expandGroup: "bracket-1",
+			expect:      []string{"/photos/continuous-leader.jpg", "/photos/hdr-leader.jpg", "/photos/hdr-member.jpg", "/photos/in-camera.jpg", "/photos/normal.jpg"},
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			paths := collectHDRListedPaths(t, db, tc.query, tc.stackHDR)
+			paths := collectHDRListedPathsWithExpand(t, db, tc.query, tc.stackHDR, tc.expandGroup)
 			if !slices.Equal(paths, tc.expect) {
 				t.Fatalf("query %q paths = %v, want %v", tc.query, paths, tc.expect)
 			}
@@ -188,5 +207,22 @@ func TestListGroupQualifierMultipleDirs(t *testing.T) {
 	slices.Sort(paths)
 	if !slices.Equal(listed, paths) {
 		t.Fatalf("group paths = %v, want %v", listed, paths)
+	}
+
+	var expanded []string
+	results, _ = db.List([]string{"/photos", "/other"}, image.ListOptions{
+		StackHDR:       true,
+		ExpandHDRGroup: "continuous-multi",
+	})
+	for result := range results {
+		path, ok := db.GetPathFromId(result.Id)
+		if !ok {
+			t.Fatalf("missing path for image id %d", result.Id)
+		}
+		expanded = append(expanded, path)
+	}
+	slices.Sort(expanded)
+	if !slices.Equal(expanded, paths) {
+		t.Fatalf("expanded paths = %v, want %v", expanded, paths)
 	}
 }

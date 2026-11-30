@@ -80,6 +80,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 	scene.CreatedAt = time.Now()
 	scene.Loading = true
 	scene.Search = config.Scene.Search
+	scene.ExpandGroup = config.Scene.ExpandGroup
 
 	// Compute shuffle seed for SQL ordering (UnixMilli is important for LCG random shuffling)
 	shuffleSeed := shuffle.TruncateTime(shuffle.Order(config.Layout.Order), scene.CreatedAt).UnixMilli()
@@ -162,9 +163,10 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 
 		if config.Layout.Type == layout.Highlights {
 			infos := imageSource.ListInfosEmb(config.Collection.Dirs, image.ListOptions{
-				OrderBy:     order,
-				ShuffleSeed: shuffleSeed,
-				Limit:       config.Collection.Limit,
+				OrderBy:        order,
+				ShuffleSeed:    shuffleSeed,
+				Limit:          config.Collection.Limit,
+				ExpandHDRGroup: config.Scene.ExpandGroup,
 			})
 			layout.LayoutHighlights(infos, config.Layout, &scene, imageSource)
 
@@ -172,10 +174,11 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 			var infos <-chan image.SourcedInfo
 			if expression.Filter.Value == "knn" {
 				infos = imageSource.ListKnn(config.Collection.Dirs, image.ListOptions{
-					OrderBy:     order,
-					ShuffleSeed: shuffleSeed,
-					Limit:       config.Collection.Limit,
-					Expression:  expression,
+					OrderBy:        order,
+					ShuffleSeed:    shuffleSeed,
+					Limit:          config.Collection.Limit,
+					Expression:     expression,
+					ExpandHDRGroup: config.Scene.ExpandGroup,
 				})
 			} else {
 				var deps image.Dependencies
@@ -187,6 +190,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 					ImageEmbedding: imageEmbedding,
 					FaceEmbedding:  faceEmbedding,
 					Extensions:     extensions,
+					ExpandHDRGroup: config.Scene.ExpandGroup,
 				})
 				for _, dep := range deps {
 					scene.Dependencies = append(scene.Dependencies, render.Dependency(&dep))
@@ -350,6 +354,10 @@ func sceneConfigEqual(a SceneConfig, b SceneConfig) bool {
 	}
 
 	if a.Scene.Search != b.Scene.Search {
+		return false
+	}
+
+	if a.Scene.ExpandGroup != b.Scene.ExpandGroup {
 		return false
 	}
 

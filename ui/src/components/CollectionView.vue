@@ -64,6 +64,7 @@
       :sort="sort"
       :imageHeight="imageHeight"
       :search="search"
+      :expandGroup="expandGroup"
       :debug="debug"
       :tweaks="tweaks"
       :fullpage="true"
@@ -72,6 +73,8 @@
       @selectTag="onSelectTag"
       @focusFileId="onFocusFileId"
       @region="onRegion"
+      @expand="onExpandBurst"
+      @collapseExpand="onCollapseBurst"
       @elementView="lastView = $event"
       @scene="scrollScene = $event"
       @viewport="emit('viewport', $event)"
@@ -336,6 +339,37 @@ const imageHeight = computed(() => {
 const search = computed(() => {
   return route.query.search;
 })
+
+const expandGroup = computed(() => {
+  return route.query.expand || undefined;
+})
+
+const onExpandBurst = async ({ groupId, fileId }) => {
+  if (!groupId) return;
+  await router.push({
+    name: "collection",
+    params: {
+      collectionId: collectionId.value,
+    },
+    query: {
+      ...route.query,
+      expand: groupId,
+      f: fileId || undefined,
+    },
+    hash: "",
+  });
+}
+
+const onCollapseBurst = async () => {
+  await router.replace({
+    query: {
+      ...route.query,
+      expand: undefined,
+      f: undefined,
+    },
+    hash: route.hash,
+  });
+}
 
 const onSearch = async (search) => {
   await exit();

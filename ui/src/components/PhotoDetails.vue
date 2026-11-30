@@ -208,8 +208,8 @@ const frameViewLink = computed(() => {
     params: { collectionId: route.params.collectionId },
     query: {
       ...route.query,
-      f: undefined,
-      search: `group:${group.group_id}`,
+      f: photo.value?.id,
+      expand: group.group_id,
     },
   };
 });

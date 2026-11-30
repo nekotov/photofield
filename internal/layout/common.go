@@ -323,6 +323,9 @@ func (regionSource PhotoRegionSource) GetGroupMarksFromBounds(rect render.Rect, 
 		if info.GroupKind == "" {
 			continue
 		}
+		if scene.ExpandGroup != "" && info.GroupId == scene.ExpandGroup {
+			continue
+		}
 		bounds := photo.Photo.Sprite.Rect
 		if bounds.W <= 0 || bounds.H <= 0 {
 			continue

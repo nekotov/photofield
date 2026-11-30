@@ -60,6 +60,15 @@
       </div>
     </div>
 
+    <button
+      v-if="expandGroup && !region"
+      type="button"
+      class="collapse-expand"
+      @click="emit('collapseExpand')"
+    >
+      Collapse burst
+    </button>
+
     <DateStrip
       v-if="!isShuffleSort"
       class="date-strip"
@@ -114,6 +123,7 @@ const props = defineProps({
   sort: String,
   imageHeight: Number,
   search: String,
+  expandGroup: String,
   selectTag: Object,
   debug: Object,
   fullpage: Boolean,
@@ -130,6 +140,8 @@ const emit = defineEmits({
   region: null,
   selectTag: null,
   search: null,
+  expand: null,
+  collapseExpand: null,
   elementView: null,
   viewer: null,
   viewport: null,
@@ -146,6 +158,7 @@ const {
   sort,
   imageHeight,
   search,
+  expandGroup,
   selectTag,
   debug,
   tweaks,
@@ -179,6 +192,7 @@ const { scene, recreate: recreateScene, loadSpeed } = useScene({
   imageHeight,
   viewport,
   search,
+  expandGroup,
   tweaks,
 });
 
@@ -590,10 +604,23 @@ const onClick = async (event) => {
   }
   const regions = await getRegions(scene.value?.id, pos.x, pos.y, 0, 0);
   if (regions && regions.length > 0) {
-    if (regions[0].id == region.value?.id) {
+    const clicked = regions[0];
+    const group = clicked.data?.hdr;
+    if (
+      group?.kind === "continuous" &&
+      group.group_id &&
+      group.group_id !== expandGroup.value
+    ) {
+      emit("expand", {
+        groupId: group.group_id,
+        fileId: clicked.data.id,
+      });
+      return true;
+    }
+    if (clicked.id == region.value?.id) {
       return false;
     }
-    emit("region", regions[0]);
+    emit("region", clicked);
     return true;
   }
   return false;
@@ -803,6 +830,22 @@ defineExpose({
 .group-mark {
   position: absolute;
   pointer-events: none;
+}
+
+.collapse-expand {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.82);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
 }
 
 .group-ribbon {

@@ -159,7 +159,8 @@ func (source *Database) GetBracketGroup(id ImageId) (BracketGroup, bool) {
 	defer source.pool.Put(conn)
 
 	stmt := conn.Prep(`
-		SELECT group_id, leader_id, member_index, member_count, ev, complete, kind
+		SELECT group_id, leader_id, member_index, member_count, ev, complete, kind,
+			(SELECT MAX(ev) - MIN(ev) FROM bracket_groups AS g2 WHERE g2.group_id = bracket_groups.group_id)
 		FROM bracket_groups
 		WHERE file_id = ?;`)
 	defer stmt.Reset()
@@ -176,6 +177,7 @@ func (source *Database) GetBracketGroup(id ImageId) (BracketGroup, bool) {
 		MemberIndex: stmt.ColumnInt(2),
 		MemberCount: stmt.ColumnInt(3),
 		EV:          stmt.ColumnFloat(4),
+		EVSpan:      stmt.ColumnFloat(7),
 		Complete:    stmt.ColumnInt(5) != 0,
 		Kind:        stmt.ColumnText(6),
 	}, true

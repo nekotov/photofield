@@ -90,16 +90,8 @@
           {{ bracketDownloadLabel }}
         </ui-nav-item>
         <ui-item
-          v-if="frameViewLink"
-          class="routerlink"
-        >
-          <router-link :to="frameViewLink" @click="$emit('close')">
-            View all {{ region.data.hdr.member_count }} frames
-          </router-link>
-        </ui-item>
-        <ui-item
-          v-else-if="region.data.hdr && region.data.hdr.member_count > 1"
-          @click="showSequence = true"
+          v-if="region.data.hdr && region.data.hdr.member_count > 1"
+          @click="onViewFrames"
         >
           View all {{ region.data.hdr.member_count }} frames
         </ui-item>
@@ -175,6 +167,7 @@ import ExpandButton from './ExpandButton.vue';
 import SequenceDialog from './SequenceDialog.vue';
 import { getBracketDownloadUrl, getDownloadUrl, getFileUrl, getHdrJpegUrl, getHdrTiffUrl, getMergedDngUrl, getPreviewUrl, getThumbnailUrl } from '../api';
 import { computed, ref } from 'vue';
+import { useEventBus } from '@vueuse/core';
 import { useViewport } from '../use';
 import { useRoute } from 'vue-router';
 
@@ -203,19 +196,7 @@ export default {
       url.pathname = url.pathname.replace(/(.*\/collections\/[^/]+)\/.*$/, "$1");
       return url.toString();
     });
-    const frameViewLink = computed(() => {
-      const group = props.region?.data?.hdr;
-      if (!group || group.kind !== 'continuous' || !group.group_id) return null;
-      return {
-        name: "collection",
-        params: { collectionId: route.params.collectionId },
-        query: {
-          ...route.query,
-          f: props.region?.data?.id,
-          expand: group.group_id,
-        },
-      };
-    });
+    const expandBurstBus = useEventBus("expand-burst");
     const similarImagesLink = computed(() => {
       const id = props.region?.data?.id;
       if (!id) return null;
@@ -246,7 +227,7 @@ export default {
       viewer,
       viewport,
       albumUrl,
-      frameViewLink,
+      expandBurstBus,
       similarImagesLink,
       similarFacesLink,
     }
@@ -261,6 +242,10 @@ export default {
       if (!group) return '';
       const frames = `${group.member_count} ${group.member_count === 1 ? 'frame' : 'frames'}`;
       if (group.kind === 'continuous') return `Continuous · ${frames}`;
+      if (group.kind === 'bracket' && group.ev_span > 0) {
+        const ev = Math.round(group.ev_span * 10) / 10;
+        return `HDR · ${frames} · ~+${ev} EV`;
+      }
       return `HDR · ${frames}`;
     },
     bracketDownloadLabel() {
@@ -327,6 +312,19 @@ export default {
   methods: {
     getFileUrl,
     getThumbnailUrl,
+    onViewFrames() {
+      const group = this.region?.data?.hdr;
+      if (!group) return;
+      if (group.kind === 'continuous') {
+        this.expandBurstBus.emit({
+          fileId: this.region?.data?.id,
+          memberCount: group.member_count,
+        });
+        this.$emit("close");
+        return;
+      }
+      this.showSequence = true;
+    },
     async copyImage() {
       const id = this.region?.data?.id;
       if (!id) return;

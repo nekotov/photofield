@@ -155,6 +155,7 @@ type RegionHDR struct {
 	Leader      bool    `json:"leader"`
 	MemberCount int     `json:"member_count"`
 	EV          float64 `json:"ev"`
+	EVSpan      float64 `json:"ev_span"`
 	Complete    bool    `json:"complete"`
 	MergedDNG   bool    `json:"merged_dng"`
 	Kind        string  `json:"kind"`
@@ -260,6 +261,7 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 			Leader:      group.LeaderId == image.ImageId(photo.Id),
 			MemberCount: group.MemberCount,
 			EV:          group.EV,
+			EVSpan:      group.EVSpan,
 			Complete:    group.Complete,
 			MergedDNG:   source.HasHDRDNG(group.GroupId),
 			Kind:        group.Kind,

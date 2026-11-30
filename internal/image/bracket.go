@@ -67,6 +67,7 @@ type BracketGroup struct {
 	MemberIndex int
 	MemberCount int
 	EV          float64
+	EVSpan      float64
 	Complete    bool
 	Kind        string
 }

@@ -121,18 +121,11 @@
           >
             {{ bracketDownloadLabel }}
           </a>
-          <router-link
-            v-if="frameViewLink"
-            class="photo-action"
-            :to="frameViewLink"
-          >
-            View all {{ photo.hdr.member_count }} frames
-          </router-link>
           <button
-            v-else-if="photo.hdr.member_count > 1"
+            v-if="photo.hdr.member_count > 1"
             type="button"
             class="photo-action"
-            @click="showSequence = true"
+            @click="onViewFrames"
           >
             View all {{ photo.hdr.member_count }} frames
           </button>
@@ -163,12 +156,11 @@
 </template>
 
 <script setup>
-import { useSwipe } from '@vueuse/core';
+import { useEventBus, useSwipe } from '@vueuse/core';
 import dateFormat from 'date-fns/format';
 import dateParseISO from 'date-fns/parseISO';
 import { computed, ref, toRefs } from 'vue';
 import { useRegion, useRegionTags } from '../use';
-import { useRoute } from 'vue-router';
 import DetailItem from './DetailItem.vue';
 import Map from './Map.vue';
 import Tags from './Tags.vue';
@@ -198,21 +190,19 @@ const tagsSupported = computed(() => capabilities.value?.tags?.supported);
 const background = ref(null);
 const container = ref(null);
 const showSequence = ref(false);
-const route = useRoute();
+const expandBurstBus = useEventBus('expand-burst');
 
-const frameViewLink = computed(() => {
+const onViewFrames = () => {
   const group = photo.value?.hdr;
-  if (!group || group.kind !== 'continuous' || !group.group_id) return null;
-  return {
-    name: 'collection',
-    params: { collectionId: route.params.collectionId },
-    query: {
-      ...route.query,
-      f: photo.value?.id,
-      expand: group.group_id,
-    },
-  };
-});
+  if (group?.kind === 'continuous' && photo.value?.id) {
+    expandBurstBus.emit({
+      fileId: photo.value.id,
+      memberCount: group.member_count,
+    });
+    return;
+  }
+  showSequence.value = true;
+};
 
 useSwipe(container, {
   onSwipeEnd(event, direction) {
@@ -322,7 +312,12 @@ const groupSubtitles = computed(() => {
   if (group.kind === 'continuous') {
     return [frames, 'continuous shooting'];
   }
-  return [frames, group.complete ? 'complete set' : 'incomplete set'];
+  const subtitles = [frames, group.complete ? 'complete set' : 'incomplete set'];
+  if (group.kind === 'bracket' && group.ev_span > 0) {
+    const ev = Math.round(group.ev_span * 10) / 10;
+    subtitles.push(`~+${ev} EV dynamic range`);
+  }
+  return subtitles;
 });
 
 const hdrPreviewUrl = computed(() => {

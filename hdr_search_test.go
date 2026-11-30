@@ -77,12 +77,20 @@ func TestListHDRQualifier(t *testing.T) {
 	continuousId := ids["/photos/continuous-leader.jpg"]
 	if err := db.ReplaceBracketGroups([]image.BracketGroupRecord{
 		{FileId: leaderId, GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
-		{FileId: ids["/photos/hdr-member.jpg"], GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
+		{FileId: ids["/photos/hdr-member.jpg"], GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 1, MemberCount: 2, EV: 2, Complete: true, Kind: image.BracketKindBracket},
 		{FileId: inCameraId, GroupId: "in-camera-1", LeaderId: inCameraId, MemberIndex: 0, MemberCount: 1, Complete: true, Kind: image.BracketKindInCameraHDR},
 		{FileId: continuousId, GroupId: "continuous-1", LeaderId: continuousId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
 		{FileId: ids["/photos/continuous-member.jpg"], GroupId: "continuous-1", LeaderId: continuousId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
 	}); err != nil {
 		t.Fatalf("replace bracket groups: %v", err)
+	}
+
+	group, ok := db.GetBracketGroup(leaderId)
+	if !ok {
+		t.Fatal("missing bracket group for leader")
+	}
+	if group.EVSpan != 2 {
+		t.Fatalf("group EV span = %v, want 2", group.EVSpan)
 	}
 
 	testCases := []struct {

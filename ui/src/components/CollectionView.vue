@@ -64,7 +64,6 @@
       :sort="sort"
       :imageHeight="imageHeight"
       :search="search"
-      :expandGroup="expandGroup"
       :debug="debug"
       :tweaks="tweaks"
       :fullpage="true"
@@ -74,7 +73,6 @@
       @focusFileId="onFocusFileId"
       @region="onRegion"
       @expand="onExpandBurst"
-      @collapseExpand="onCollapseBurst"
       @elementView="lastView = $event"
       @scene="scrollScene = $event"
       @viewport="emit('viewport', $event)"
@@ -114,6 +112,12 @@
       ></photo-details>
     </transition>
 
+    <burst-expansion
+      v-model="burstExpansionOpen"
+      :file-id="expandedBurst?.fileId"
+      :member-count="expandedBurst?.memberCount"
+    ></burst-expansion>
+
   </div>
 </template>
 
@@ -128,10 +132,11 @@ import MapViewer from './MapViewer.vue';
 import PageTitle from './PageTitle.vue';
 import Overlays from './Overlays.vue';
 import PhotoDetails from './PhotoDetails.vue';
+import BurstExpansion from './BurstExpansion.vue';
 import CenterMessage from './CenterMessage.vue';
 
 import { useApi } from '../api';
-import { refDebounced, useElementSize } from '@vueuse/core';
+import { refDebounced, useElementSize, useEventBus } from '@vueuse/core';
 
 const props = defineProps([
   "collectionId",
@@ -340,36 +345,30 @@ const search = computed(() => {
   return route.query.search;
 })
 
-const expandGroup = computed(() => {
-  return route.query.expand || undefined;
-})
+const expandedBurst = ref(null);
+const burstExpansionOpen = computed({
+  get: () => !!expandedBurst.value,
+  set: (open) => {
+    if (!open) expandedBurst.value = null;
+  },
+});
 
-const onExpandBurst = async ({ groupId, fileId }) => {
-  if (!groupId) return;
-  await router.push({
-    name: "collection",
-    params: {
-      collectionId: collectionId.value,
-    },
-    query: {
-      ...route.query,
-      expand: groupId,
-      f: fileId || undefined,
-    },
-    hash: "",
-  });
-}
+const openBurst = (fileId, memberCount) => {
+  if (!fileId) return;
+  expandedBurst.value = {
+    fileId,
+    memberCount: memberCount || 0,
+  };
+};
 
-const onCollapseBurst = async () => {
-  await router.replace({
-    query: {
-      ...route.query,
-      expand: undefined,
-      f: undefined,
-    },
-    hash: route.hash,
-  });
-}
+const onExpandBurst = ({ fileId, memberCount }) => {
+  openBurst(fileId, memberCount);
+};
+
+const expandBurstBus = useEventBus("expand-burst");
+expandBurstBus.on((event) => {
+  openBurst(event?.fileId, event?.memberCount);
+});
 
 const onSearch = async (search) => {
   await exit();

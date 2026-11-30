@@ -290,7 +290,6 @@ export function useScene({
   imageHeight,
   viewport,
   search,
-  expandGroup,
   tweaks,
 }) {
   
@@ -306,7 +305,6 @@ export function useScene({
       viewport_width: viewport.width.value,
       viewport_height: viewport.height.value,
       search: (search?.value || "").trim() || undefined,
-      expand_group: expandGroup?.value || undefined,
       tweaks: tweaks?.value,
       limit: 1,
     }

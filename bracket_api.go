@@ -180,9 +180,12 @@ func (*Api) GetFileSequence(w http.ResponseWriter, r *http.Request) {
 	members := imageSource.GetBracketMembers(group.GroupId)
 	items := make([]sequenceFrame, 0, len(members))
 	for _, member := range members {
+		info := imageSource.GetInfo(member.Id)
 		items = append(items, sequenceFrame{
 			Id:       int(member.Id),
 			FileName: filepath.Base(member.Path),
+			Width:    info.Width,
+			Height:   info.Height,
 			Index:    member.MemberIndex,
 			EV:       member.EV,
 		})
@@ -197,6 +200,8 @@ func (*Api) GetFileSequence(w http.ResponseWriter, r *http.Request) {
 type sequenceFrame struct {
 	Id       int     `json:"id"`
 	FileName string  `json:"file_name"`
+	Width    int     `json:"width,omitempty"`
+	Height   int     `json:"height,omitempty"`
 	Index    int     `json:"index"`
 	EV       float64 `json:"ev"`
 }

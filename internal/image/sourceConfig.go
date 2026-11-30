@@ -12,6 +12,7 @@ import (
 	"photofield/internal/io/filtered"
 	"photofield/internal/io/goexif"
 	"photofield/internal/io/goimage"
+	"photofield/internal/io/hdrfile"
 	"photofield/internal/io/ristretto"
 	"photofield/internal/io/sqlite"
 	"photofield/internal/io/thumb"
@@ -31,6 +32,7 @@ const (
 	SourceTypeFFmpeg   = "FFMPEG"
 	SourceTypeDjpeg    = "DJPEG"
 	SourceTypeExifTool = "EXIFTOOL"
+	SourceTypeHDR      = "HDR"
 )
 
 // SourceType is the type of a source (e.g. SQLITE, THUMB, IMAGE, FFMPEG)
@@ -147,6 +149,14 @@ func (c SourceConfig) NewSource(env *SourceEnvironment) (io.Source, error) {
 		s = exiftool.New(
 			c.Tag,
 			env.ExifToolPath,
+			c.Width,
+			c.Height,
+			c.Fit,
+		)
+
+	case SourceTypeHDR:
+		s = hdrfile.New(
+			env.DataDir,
 			c.Width,
 			c.Height,
 			c.Fit,

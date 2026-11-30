@@ -6,7 +6,14 @@
     :class="{ contracted: !expanded }"
   >
     <ui-card-media v-if="expanded">
+      <img
+        v-if="hdrPreviewUrl"
+        class="viewer hdr-viewer"
+        :src="hdrPreviewUrl"
+        :style="{ height: imageHeight + 'px' }"
+      />
       <tile-viewer
+        v-else
         class="viewer"
         ref="viewer"
         :scene="scene"
@@ -20,11 +27,19 @@
         <div class="filename">
           {{ region.data.filename }}
         </div>
+        <div v-if="region.data.hdr" class="hdr pill">
+          HDR · {{ region.data.hdr.member_count }}
+          {{ region.data.hdr.member_count === 1 ? "frame" : "frames" }}
+        </div>
       </ui-card-media-content>
     </ui-card-media>
 
 
     <ui-card-actions class="actions">
+      <div v-if="region.data.hdr && !expanded" class="hdr-summary">
+        HDR · {{ region.data.hdr.member_count }}
+        {{ region.data.hdr.member_count === 1 ? "frame" : "frames" }}
+      </div>
       <ui-nav class="nav">
         <ui-nav-item
           :href="fileUrl"
@@ -39,6 +54,30 @@
           @click="$emit('close')"
         >
           Download
+        </ui-nav-item>
+        <ui-nav-item
+          v-if="hdrPreviewUrl"
+          :href="hdrPreviewUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Open HDR Preview
+        </ui-nav-item>
+        <ui-nav-item
+          v-if="region.data.hdr && region.data.hdr.member_count > 1"
+          :href="bracketDownloadUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Download HDR set ({{ region.data.hdr.member_count }} files)
+        </ui-nav-item>
+        <ui-nav-item
+          v-if="region.data.hdr && region.data.hdr.merged_dng"
+          :href="mergedDngUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Download merged DNG
         </ui-nav-item>
         <ui-nav-item
           v-if="albumUrl"
@@ -95,7 +134,7 @@ import { copyImageToClipboard } from 'copy-image-clipboard';
 
 import TileViewer from './TileViewer.vue';
 import ExpandButton from './ExpandButton.vue';
-import { getDownloadUrl, getFileUrl, getThumbnailUrl } from '../api';
+import { getBracketDownloadUrl, getDownloadUrl, getFileUrl, getMergedDngUrl, getPreviewUrl, getThumbnailUrl } from '../api';
 import { computed, ref } from 'vue';
 import { useViewport } from '../use';
 import { useRoute } from 'vue-router';
@@ -168,6 +207,23 @@ export default {
       const data = this.region?.data;
       if (!data || !data.id || !data.filename) return null;
       return getDownloadUrl(data.id, data.filename);
+    },
+    bracketDownloadUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id) return null;
+      return getBracketDownloadUrl(data.id);
+    },
+    mergedDngUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      return getMergedDngUrl(data.id);
+    },
+    hdrPreviewUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id) return null;
+      const thumbnail = data.thumbnails?.find((thumb) => thumb.name === "hdr");
+      if (!thumbnail) return null;
+      return getPreviewUrl(data.id, "hdr.jpg", { w: 1616, h: 1080 });
     },
     imageHeight() {
       const bounds = this.region?.bounds;
@@ -288,6 +344,12 @@ export default {
   width: 100%;
 }
 
+.hdr-viewer {
+  display: block;
+  object-fit: contain;
+  background: #111;
+}
+
 .tiny {
   width: 48px;
   height: 48px;
@@ -296,4 +358,16 @@ export default {
   overflow: hidden;
 }
 
+
+.hdr {
+  background: #ffb300;
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+.hdr-summary {
+  padding: 8px 16px 0;
+  font-weight: 600;
+  color: #ffb300;
+}
 </style>

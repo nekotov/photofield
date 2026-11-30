@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -374,11 +375,13 @@ func (source *Source) ListMissingEmbeddingIds(dirs []string, maxPhotos int) <-ch
 
 func (source *Source) ListInfos(dirs []string, options ListOptions) (<-chan SourcedInfo, Dependencies) {
 	defer metrics.Elapsed("list infos")()
+	options.StackHDR = true
 	return source.database.List(dirs, options)
 }
 
 func (source *Source) ListInfosEmb(dirs []string, options ListOptions) <-chan InfoEmb {
 	defer metrics.Elapsed("list infos embedded")()
+	options.StackHDR = true
 	return source.database.ListWithEmbeddings(dirs, options)
 }
 
@@ -463,6 +466,22 @@ func (source *Source) GetImageReader(id ImageId, sourceName string, fn func(r go
 func (source *Source) AddTag(name string) {
 	done, _ := source.database.AddTag(name)
 	<-done
+}
+
+func (source *Source) GetBracketGroup(id ImageId) (BracketGroup, bool) {
+	return source.database.GetBracketGroup(id)
+}
+
+func (source *Source) GetBracketMembers(groupId string) []BracketMember {
+	return source.database.GetBracketMembers(groupId)
+}
+
+func (source *Source) HasHDRDNG(groupId string) bool {
+	if source == nil || source.DataDir == "" || groupId == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(source.DataDir, "hdr", groupId+".dng"))
+	return err == nil
 }
 
 func (source *Source) GetTag(id tag.Id) (tag.Tag, bool) {

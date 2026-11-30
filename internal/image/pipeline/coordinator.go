@@ -13,6 +13,11 @@ import (
 	"photofield/internal/task"
 )
 
+// BracketDetector detects HDR bracket groups after metadata has been indexed.
+type BracketDetector interface {
+	Detect() error
+}
+
 // Config contains all dependencies for the pipeline
 type Config struct {
 	// Database operations
@@ -37,6 +42,9 @@ type Config struct {
 
 	// GPX based geotagging
 	Geotag *geotag.Service
+
+	// BracketDetector groups bracketed exposures after metadata extraction.
+	BracketDetector BracketDetector
 
 	// InvalidateInfoCache is called after derived locations change so that
 	// cached Info values do not keep stale coordinates.
@@ -119,6 +127,12 @@ func RunMetadata(ctx context.Context, cfg Config, t *task.Task) error {
 	// Make orientation, dimensions, and dates visible to the contents stage,
 	// which reads them in batches from a separate connection.
 	<-cfg.DB.CommitBarrier()
+
+	if cfg.BracketDetector != nil {
+		if err := cfg.BracketDetector.Detect(); err != nil {
+			log.Printf("index error: bracket detection: %v", err)
+		}
+	}
 	return nil
 }
 

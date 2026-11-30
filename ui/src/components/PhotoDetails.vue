@@ -63,6 +63,18 @@
         outlined
       ></detail-item>
       <detail-item
+        v-if="photo.hdr"
+        icon="hdr_on"
+        class="swipeable"
+        :loading="loading"
+        :title="photo.hdr.kind === 'in-camera-hdr' ? 'HDR (in-camera)' : 'HDR bracket'"
+        :subtitles="[
+          photo.hdr.member_count + (photo.hdr.member_count === 1 ? ' frame' : ' frames'),
+          photo.hdr.complete ? 'complete set' : 'incomplete set',
+        ]"
+        outlined
+      ></detail-item>
+      <detail-item
         v-if="photo.location"
         icon="room"
         class="swipeable"
@@ -70,6 +82,32 @@
         :title="photo.location"
         outlined
       ></detail-item>
+      <div v-if="photo.hdr" class="hdr-actions">
+        <a
+          v-if="hdrPreviewUrl"
+          class="hdr-action"
+          :href="hdrPreviewUrl"
+          target="_blank"
+        >
+          Open HDR preview
+        </a>
+        <a
+          v-if="bracketDownloadUrl"
+          class="hdr-action"
+          :href="bracketDownloadUrl"
+          download
+        >
+          Download all {{ photo.hdr.member_count }} frames
+        </a>
+        <a
+          v-if="mergedDngUrl"
+          class="hdr-action"
+          :href="mergedDngUrl"
+          download
+        >
+          Download merged DNG
+        </a>
+      </div>
       <Map
         v-if="geoview"
         :loading="loading"
@@ -89,7 +127,7 @@ import { useRegion, useRegionTags } from '../use';
 import DetailItem from './DetailItem.vue';
 import Map from './Map.vue';
 import Tags from './Tags.vue';
-import { useApi, getPreviewUrl } from '../api';
+import { useApi, getPreviewUrl, getBracketDownloadUrl, getMergedDngUrl } from '../api';
 
 const FACES_IMAGE_HEIGHT = 72; // px, display size of each face crop
 const FACES_BUFFER = 1.2;      // matches server-side faceBuffer in faces.go
@@ -203,6 +241,22 @@ const geoview = computed(() => {
   ];
 });
 
+const hdrPreviewUrl = computed(() => {
+  if (!photo.value?.hdr || !photo.value?.id) return null;
+  return getPreviewUrl(photo.value.id, "hdr.jpg", { w: 1616, h: 1080 });
+});
+
+const bracketDownloadUrl = computed(() => {
+  if (!photo.value?.hdr || !photo.value?.id) return null;
+  if (photo.value.hdr.member_count < 2) return null;
+  return getBracketDownloadUrl(photo.value.id);
+});
+
+const mergedDngUrl = computed(() => {
+  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  return getMergedDngUrl(photo.value.id);
+});
+
 </script>
 
 <style scoped>
@@ -275,6 +329,24 @@ const geoview = computed(() => {
   object-fit: cover;
   flex-shrink: 0;
   display: block;
+}
+
+.hdr-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 24px 16px;
+}
+
+.hdr-action {
+  display: block;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--mdc-theme-primary, #6200ee);
+  color: #fff;
+  text-decoration: none;
+  text-align: center;
+  font-weight: 600;
 }
 
 </style>

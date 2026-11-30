@@ -145,7 +145,19 @@ type PhotoRegionData struct {
 	Faces      []RegionFace       `json:"faces,omitempty"`
 	Location   string             `json:"location,omitempty"` // reverse geocoded location
 	LatLng     *PhotoRegionLatLng `json:"latlng,omitempty"`
+	HDR        *RegionHDR         `json:"hdr,omitempty"`
 	// SmallestThumbnail     string   `json:"smallest_thumbnail"`
+}
+
+type RegionHDR struct {
+	GroupId     string  `json:"group_id"`
+	LeaderId    int     `json:"leader_id"`
+	Leader      bool    `json:"leader"`
+	MemberCount int     `json:"member_count"`
+	EV          float64 `json:"ev"`
+	Complete    bool    `json:"complete"`
+	MergedDNG   bool    `json:"merged_dng"`
+	Kind        string  `json:"kind"`
 }
 
 type PhotoRegionLatLng struct {
@@ -203,7 +215,7 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 	var thumbnails []RegionThumbnail
 
 	for _, s := range source.Sources {
-		if !s.Exists(context.TODO(), io.ImageId(id), originalPath) {
+		if !s.Exists(context.TODO(), io.ImageId(photo.Id), originalPath) {
 			continue
 		}
 		size := s.Size(originalSize)
@@ -240,6 +252,20 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 		tags = append(tags, tag)
 	}
 
+	var hdr *RegionHDR
+	if group, ok := source.GetBracketGroup(image.ImageId(photo.Id)); ok {
+		hdr = &RegionHDR{
+			GroupId:     group.GroupId,
+			LeaderId:    int(group.LeaderId),
+			Leader:      group.LeaderId == image.ImageId(photo.Id),
+			MemberCount: group.MemberCount,
+			EV:          group.EV,
+			Complete:    group.Complete,
+			MergedDNG:   source.HasHDRDNG(group.GroupId),
+			Kind:        group.Kind,
+		}
+	}
+
 	faceInfos := source.GetFacesByFileId(photo.Id)
 	faces := make([]RegionFace, 0, len(faceInfos))
 	for _, f := range faceInfos {
@@ -270,6 +296,7 @@ func (regionSource PhotoRegionSource) getRegionFromPhoto(id int, photo *render.P
 			Faces:      faces,
 			Location:   location,
 			LatLng:     latlng,
+			HDR:        hdr,
 		},
 	}
 }

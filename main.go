@@ -58,6 +58,7 @@ import (
 	"photofield/internal/fs/rewrite"
 	"photofield/internal/geo"
 	"photofield/internal/geotag"
+	"photofield/internal/hdr"
 	"photofield/internal/image"
 	"photofield/internal/image/pipeline"
 	pfio "photofield/internal/io"
@@ -114,6 +115,7 @@ type ImagePool struct {
 var imageSource *image.Source
 var globalGeo *geo.Geo
 var globalGeotag *geotag.Service
+var globalHDR *hdr.Service
 var sceneSource *scene.SceneSource
 var collections []collection.Collection
 var pipelineCoordinator *pipeline.Coordinator
@@ -1985,10 +1987,27 @@ func applyConfig(appConfig *AppConfig) {
 	}
 
 	oldSource := imageSource
+	oldHDR := globalHDR
+	globalHDR = nil
 	imageSource = image.NewSource(appConfig.Media, migrations, globalGeo)
+	if oldHDR != nil {
+		oldHDR.Close()
+	}
 	if oldSource != nil {
 		oldSource.Close()
 	}
+	globalHDR = hdr.NewService(
+		imageSource.DB(),
+		appConfig.Media.DataDir,
+		imageSource.ExifToolPath,
+		appConfig.Media.Images.Extensions,
+		appConfig.HDR,
+	)
+	go func(service *hdr.Service) {
+		if err := service.Detect(); err != nil {
+			log.Printf("hdr: startup detection failed: %v", err)
+		}
+	}(globalHDR)
 
 	geotagConcurrency := appConfig.Media.ExifToolCount
 	if geotagConcurrency <= 0 {
@@ -2054,6 +2073,7 @@ func applyConfig(appConfig *AppConfig) {
 		ContentsWorkers:     appConfig.Media.ConcurrentAILoads,
 		FaceWorkers:         appConfig.Media.ConcurrentMetaLoads,
 		Geotag:              globalGeotag,
+		BracketDetector:     globalHDR,
 		InvalidateInfoCache: imageSource.ClearInfoCache,
 	}
 	pipelineCoordinator = pipeline.NewCoordinator(context.Background(), pipelineCfg)
@@ -2536,6 +2556,8 @@ func main() {
 		}
 
 		var api Api
+		r.Get("/files/{id}/bracket", api.GetFileBracketDownload)
+		r.Get("/files/{id}/hdr.dng", api.GetFileMergedDNG)
 		r.Mount("/", openapi.Handler(&api))
 		r.Mount("/metrics", promhttp.Handler())
 		r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {

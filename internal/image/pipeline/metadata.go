@@ -38,6 +38,9 @@ func processMetadata(ctx context.Context, db *img.Database, decoder MetadataExtr
 
 				// Write to database immediately
 				db.Write(file.Path, info, img.UpdateMeta)
+				if !info.Bracket.IsZero() {
+					db.WriteBracketMeta(file.ID, info.Bracket)
+				}
 				if enableTags && len(tags) > 0 {
 					db.WriteTags(file.ID, tags)
 				}

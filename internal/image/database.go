@@ -70,6 +70,9 @@ type ListOptions struct {
 	FaceEmbedding  ai.Embedding
 	Extensions     []string
 	Batch          int
+	// StackHDR hides non-leader members of HDR bracket groups so the gallery
+	// shows one merged cover instead of every exposure.
+	StackHDR bool
 }
 
 type DirsFunc func(dirs []string)
@@ -103,22 +106,23 @@ type Database struct {
 type InfoWriteType int32
 
 const (
-	AppendPath       InfoWriteType = iota
-	UpdateMeta       InfoWriteType = iota
-	UpdateColor      InfoWriteType = iota
-	UpdateAI         InfoWriteType = iota
-	UpdateFaces      InfoWriteType = iota
-	Delete           InfoWriteType = iota
-	Index            InfoWriteType = iota
-	AddTag           InfoWriteType = iota
-	AddTagId         InfoWriteType = iota
-	AddTagIds        InfoWriteType = iota
-	RemoveTagIds     InfoWriteType = iota
-	InvertTagIds     InfoWriteType = iota
-	CompactTagIds    InfoWriteType = iota
-	CommitBarrier    InfoWriteType = iota
-	UpdateDerivedGeo InfoWriteType = iota
-	ClearDerivedGeo  InfoWriteType = iota
+	AppendPath        InfoWriteType = iota
+	UpdateMeta        InfoWriteType = iota
+	UpdateColor       InfoWriteType = iota
+	UpdateAI          InfoWriteType = iota
+	UpdateFaces       InfoWriteType = iota
+	Delete            InfoWriteType = iota
+	Index             InfoWriteType = iota
+	AddTag            InfoWriteType = iota
+	AddTagId          InfoWriteType = iota
+	AddTagIds         InfoWriteType = iota
+	RemoveTagIds      InfoWriteType = iota
+	InvertTagIds      InfoWriteType = iota
+	CompactTagIds     InfoWriteType = iota
+	CommitBarrier     InfoWriteType = iota
+	UpdateDerivedGeo  InfoWriteType = iota
+	ClearDerivedGeo   InfoWriteType = iota
+	UpdateBracketMeta InfoWriteType = iota
 )
 
 // DerivedGeo is a non-destructive location matched from a GPX track.
@@ -396,6 +400,15 @@ func (source *Database) writePendingInfosSqlite() {
 			derived_gpx_at_unix = ?
 		WHERE id = ?;`)
 	defer updateDerivedGeo.Finalize()
+
+	upsertBracketMeta := conn.Prep(`
+		INSERT OR REPLACE INTO bracket_meta(
+			file_id, camera_model, release_mode, sequence_number,
+			sequence_length, shot_number, exposure_compensation,
+			exposure_time, f_number, iso, in_camera_hdr
+		)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`)
+	defer upsertBracketMeta.Finalize()
 
 	clearDerivedGeoTrack := conn.Prep(`
 		UPDATE infos SET
@@ -771,6 +784,33 @@ func (source *Database) writePendingInfosSqlite() {
 					panic(err)
 				}
 				pendingUpdatedDirs.Add(dir)
+
+			case UpdateBracketMeta:
+				bracket := imageInfo.Bracket
+				inCameraHDR := 0
+				if bracket.InCameraHDR {
+					inCameraHDR = 1
+				}
+				upsertBracketMeta.BindInt64(1, imageInfo.Id)
+				upsertBracketMeta.BindText(2, bracket.CameraModel)
+				upsertBracketMeta.BindText(3, bracket.ReleaseMode)
+				upsertBracketMeta.BindInt64(4, int64(bracket.SequenceNumber))
+				upsertBracketMeta.BindInt64(5, int64(bracket.SequenceLength))
+				upsertBracketMeta.BindInt64(6, int64(bracket.ShotNumber))
+				upsertBracketMeta.BindFloat(7, bracket.ExposureCompensation)
+				upsertBracketMeta.BindFloat(8, bracket.ExposureTime)
+				upsertBracketMeta.BindFloat(9, bracket.FNumber)
+				upsertBracketMeta.BindFloat(10, bracket.ISO)
+				upsertBracketMeta.BindInt64(11, int64(inCameraHDR))
+				_, err := upsertBracketMeta.Step()
+				if err != nil {
+					log.Printf("Unable to insert bracket meta for %d: %s\n", imageInfo.Id, err.Error())
+					continue
+				}
+				err = upsertBracketMeta.Reset()
+				if err != nil {
+					panic(err)
+				}
 
 			case UpdateDerivedGeo:
 				if imageInfo.Geo == nil {
@@ -2400,6 +2440,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			sql += `
 				FROM infos
 			`
+			if options.StackHDR {
+				sql += `
+					LEFT JOIN bracket_groups AS hdr_group ON hdr_group.file_id = infos.id
+				`
+			}
 
 			if len(tags) > 0 {
 				for i := range tags {
@@ -2423,6 +2468,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			sql += `
 				WHERE true
 			`
+			if options.StackHDR {
+				sql += `
+					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
+				`
+			}
 
 			if len(options.Extensions) > 0 {
 				sql += `
@@ -2859,6 +2909,11 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			FROM infos
 			LEFT JOIN clip_emb ON clip_emb.file_id = id
 		`
+		if options.StackHDR {
+			sql += `
+				LEFT JOIN bracket_groups AS hdr_group ON hdr_group.file_id = infos.id
+			`
+		}
 
 		sql += `
 			WHERE path_prefix_id IN (
@@ -2876,6 +2931,11 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 		sql += `
 			)
 		`
+		if options.StackHDR {
+			sql += `
+				AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
+			`
+		}
 
 		switch options.OrderBy {
 		case None:

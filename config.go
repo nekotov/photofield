@@ -10,6 +10,7 @@ import (
 	"photofield/internal/fs"
 	"photofield/internal/geo"
 	"photofield/internal/geotag"
+	"photofield/internal/hdr"
 	"photofield/internal/image"
 	"photofield/internal/layout"
 	"photofield/internal/render"
@@ -28,6 +29,7 @@ type AppConfig struct {
 	AI            ai.AI                   `json:"ai"`
 	Geo           geo.Config              `json:"geo"`
 	Geotag        geotag.Config           `json:"geotag"`
+	HDR           hdr.Config              `json:"hdr"`
 	Tags          tag.Config              `json:"tags"`
 	TileRequests  TileRequestConfig       `json:"tile_requests"`
 }

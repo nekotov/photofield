@@ -19,6 +19,10 @@ type Info struct {
 	Color         uint32
 	Orientation   Orientation
 	LatLng        s2.LatLng
+
+	// Bracket contains transient metadata populated during EXIF decoding. It is
+	// persisted separately in the bracket_meta table, not in infos.
+	Bracket BracketMeta
 }
 
 const earthRadiusKm = 6371.01

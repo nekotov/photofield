@@ -51,6 +51,22 @@ func NewExifToolMostlyGeekLoader(exifToolCount int, exifToolPath string, assumeT
 	)
 	decoder.flags = append(decoder.flags, tag.ExifFlags...)
 	decoder.flags = append(decoder.flags,
+		// Bracketing / HDR metadata
+		"-ReleaseMode2",
+		"-SequenceNumber#",
+		"-SequenceImageNumber#",
+		"-SequenceLength#",
+		"-ShotNumberSincePowerUp#",
+		"-ExposureCompensation#",
+		"-ExposureTime#",
+		"-FNumber#",
+		"-ISO#",
+		"-HDR",
+		"-HDRSetting",
+		"-BracketMode",
+		"-BracketShotNumber#",
+		"-AutoExposureBracketing",
+		"-ExposureBracketValue#",
 		// First available will be used
 		"-SubSecDateTimeOriginal#",
 		"-DateTimeOriginal#",
@@ -117,6 +133,45 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 		case "GPSLongitude":
 			longitude = value
 		default:
+			switch name {
+			case "Model":
+				info.Bracket.CameraModel = value
+			case "ReleaseMode2":
+				info.Bracket.ReleaseMode = value
+			case "SequenceNumber", "SequenceImageNumber", "BracketShotNumber":
+				if n := parseIntOrZero(value); n > 0 && info.Bracket.SequenceNumber == 0 {
+					info.Bracket.SequenceNumber = n
+				}
+			case "SequenceLength":
+				info.Bracket.SequenceLength = parseIntOrZero(value)
+			case "ShotNumberSincePowerUp":
+				info.Bracket.ShotNumber = parseIntOrZero(value)
+			case "ExposureCompensation":
+				info.Bracket.ExposureCompensation = parseFloatOrZero(value)
+			case "ExposureBracketValue":
+				if info.Bracket.ExposureCompensation == 0 {
+					info.Bracket.ExposureCompensation = parseFloatOrZero(value)
+				}
+				if !strings.Contains(strings.ToLower(info.Bracket.ReleaseMode), "bracket") {
+					info.Bracket.ReleaseMode = "bracket"
+				}
+			case "ExposureTime":
+				info.Bracket.ExposureTime = parseFloatOrZero(value)
+			case "FNumber":
+				info.Bracket.FNumber = parseFloatOrZero(value)
+			case "ISO":
+				info.Bracket.ISO = parseFloatOrZero(value)
+			case "HDR", "HDRSetting":
+				if isOnValue(value) && !strings.EqualFold(value, "Off") {
+					info.Bracket.InCameraHDR = true
+				}
+			case "BracketMode", "AutoExposureBracketing":
+				if isOnValue(value) && !strings.Contains(strings.ToLower(value), "off") {
+					if !strings.Contains(strings.ToLower(info.Bracket.ReleaseMode), "bracket") {
+						info.Bracket.ReleaseMode = "bracket"
+					}
+				}
+			}
 			if name, ok := tag.ExifTagToName[name]; ok {
 				tags = append(tags, tag.NewExif(name, value))
 			}
@@ -212,6 +267,30 @@ func (decoder *ExifToolMostlyGeekLoader) DecodeInfo(path string, info *Info) ([]
 	// println(path, info.Width, info.Height, info.DateTime.String())
 
 	return tags, nil
+}
+
+func parseIntOrZero(value string) int {
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func parseFloatOrZero(value string) float64 {
+	f, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return 0
+	}
+	return f
+}
+
+func isOnValue(value string) bool {
+	v := strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(v, "on") ||
+		strings.HasPrefix(v, "yes") ||
+		strings.HasPrefix(v, "true") ||
+		v == "1"
 }
 
 func (decoder *ExifToolMostlyGeekLoader) DecodeBytes(path string, tagName string) ([]byte, error) {

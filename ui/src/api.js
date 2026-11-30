@@ -201,6 +201,14 @@ export function getDownloadUrl(id, filename) {
   return `${host()}/files/${id}/download/${filename}`;
 }
 
+export function getBracketDownloadUrl(id) {
+  return `${host()}/files/${id}/bracket`;
+}
+
+export function getMergedDngUrl(id) {
+  return `${host()}/files/${id}/hdr.dng`;
+}
+
 export async function getGeotagTracks() {
   return get(`/geotag/tracks`);
 }

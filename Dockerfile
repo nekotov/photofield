@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1-alpine AS builder
+FROM golang:1.27-trixie AS builder
 
 ARG LDFLAGS=""
 
@@ -17,16 +17,38 @@ RUN \
     -o /build/photofield .
 
 # Runtime stage
-# Alpine 3.24 ships ffmpeg 8.1.2 which fixes HEIC tile assembly + orientation handling
-FROM alpine:3.24
+FROM debian:trixie-slim
 
-# Install runtime dependencies
-# - exiftool: metadata extraction
-# - ffmpeg: video thumbnails, HEIC/HEIF/MOV/GIF support (requires build with HEVC/H.265 decoder + libheif; v7.0+ recommended, see docs)
-# - libjpeg-turbo-utils: fast JPEG decoding via djpeg
-# - libwebp: WebP encoding support
-RUN apk add --no-cache exiftool ffmpeg libjpeg-turbo-utils libwebp && \
-    ln -s /usr/lib/libwebp.so.7 /usr/lib/libwebp.so
+# Runtime dependencies:
+# - exiftool: metadata extraction and embedded raw previews
+# - ffmpeg: video thumbnails and HEIC/HEIF/MOV/GIF support
+# - libjpeg-turbo-progs: fast JPEG decoding via djpeg
+# - libwebp-dev: libwebp runtime plus the unversioned .so used by purego
+# - lightcraft: HDR bracket merge and preview rendering
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        libimage-exiftool-perl \
+        ffmpeg \
+        libjpeg-turbo-progs \
+        libwebp-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Lightcraft provides the high-quality raw HDR merge and preview renderer.
+COPY docker/artcraft.gpg /etc/apt/keyrings/artcraft.gpg
+RUN printf '%s\n' \
+        'Types: deb' \
+        'URIs: https://getartcraft.com/apt' \
+        'Suites: stable' \
+        'Components: main' \
+        'Architectures: amd64 arm64 riscv64' \
+        'Signed-By: /etc/apt/keyrings/artcraft.gpg' \
+        > /etc/apt/sources.list.d/artcraft.sources && \
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends lightcraft && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV LIGHTCRAFT_GPU=0
 
 WORKDIR /app
 

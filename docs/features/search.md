@@ -158,6 +158,23 @@ each other.
 | `dedup:0.5` | Filter out photos that are even kind-of similar. |
 | `dedup:0.3` | Only show very different photos. |
 
+## HDR Search
+
+Photofield detects bracketed exposures and in-camera HDR photos from EXIF
+metadata. Use the `hdr` qualifier to filter them. Bracket frames are shown as a
+single stacked cover in the collection, so `hdr:true` returns the cover photo
+for each set.
+
+| Query | Description |
+|-------|-------------|
+| `hdr:true` | Show only HDR photos (bracket leaders and in-camera HDR). |
+| `hdr:false` | Exclude HDR photos. |
+| `NOT hdr:true` | Same as `hdr:false`. |
+| `hdr:true created:2024` | HDR photos taken in 2024. |
+
+You can also toggle the **HDR** chip in the search bar to add or remove
+`hdr:true` without typing it.
+
 ## Combining Filters
 
 You can combine multiple search qualifiers in a single query:

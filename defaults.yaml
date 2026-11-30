@@ -84,6 +84,12 @@ hdr:
   #
   preview_size: 1616
 
+  # Long edge of the JPEG and 16-bit TIFF exports offered for phones and
+  # Lightroom mobile. The merged DNG is floating-point and cannot be imported
+  # by Apple Photos or Lightroom mobile.
+  #
+  mobile_size: 3000
+
   # Lightcraft sharpening amount applied when rendering the preview.
   #
   sharpen: 50

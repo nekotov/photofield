@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	goimage "image"
@@ -181,6 +183,36 @@ func problem(w http.ResponseWriter, r *http.Request, code int, message string) {
 		Status: code,
 		Title:  message,
 	})
+}
+
+// writeEncodedImage encodes the image into memory before writing it to the
+// response. Encoding directly into the ResponseWriter means the status line is
+// already sent when a client disconnects mid-write, so a later problem() call
+// triggers a superfluous WriteHeader. Buffering also allows a proper error
+// response if the encoder itself fails.
+func writeEncodedImage(w http.ResponseWriter, r *http.Request, encoder codec.Encoder, mr codec.MediaRange, img goimage.Image, quality int) {
+	var buf bytes.Buffer
+	if err := encoder.Func(&buf, img, quality); err != nil {
+		log.Printf("Error encoding image as %s: %v", mr.String(), err)
+		w.Header().Del("Content-Type")
+		w.Header().Del("Content-Length")
+		w.Header().Del("Vary")
+		w.Header().Set("Cache-Control", "no-store")
+		problem(w, r, http.StatusInternalServerError, "Error encoding image")
+		return
+	}
+
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	if _, err := w.Write(buf.Bytes()); err != nil && !isClientDisconnect(err) {
+		log.Printf("Error writing image response: %v", err)
+	}
+}
+
+func isClientDisconnect(err error) bool {
+	return errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, context.Canceled)
 }
 
 func respond(w http.ResponseWriter, r *http.Request, code int, v interface{}) {
@@ -1059,11 +1091,7 @@ func GetScenesSceneIdTilesImpl(w http.ResponseWriter, r *http.Request, sceneId o
 		quality = 100
 	}
 
-	err = encoder.Func(w, img, quality)
-	if err != nil {
-		log.Printf("Error encoding image as %s: %v", mr.String(), err)
-		problem(w, r, http.StatusInternalServerError, "Error encoding image")
-	}
+	writeEncodedImage(w, r, encoder, mr, img, quality)
 }
 
 func (*Api) GetScenesSceneIdFeatures(w http.ResponseWriter, r *http.Request, sceneId openapi.SceneId, params openapi.GetScenesSceneIdFeaturesParams) {
@@ -1726,11 +1754,7 @@ func (*Api) GetFilesIdPreviewsFilename(w http.ResponseWriter, r *http.Request, i
 		quality = 100
 	}
 
-	err = encoder.Func(w, img, quality)
-	if err != nil {
-		log.Printf("Error encoding image as %s: %v", mr.String(), err)
-		problem(w, r, http.StatusInternalServerError, "Error encoding image")
-	}
+	writeEncodedImage(w, r, encoder, mr, img, quality)
 }
 
 func parsePreviewDimensions(origW, origH int, reqW, reqH *int) (w, h int, err error) {
@@ -2558,6 +2582,8 @@ func main() {
 		var api Api
 		r.Get("/files/{id}/bracket", api.GetFileBracketDownload)
 		r.Get("/files/{id}/hdr.dng", api.GetFileMergedDNG)
+		r.Get("/files/{id}/hdr.tif", api.GetFileHDRTIFF)
+		r.Get("/files/{id}/hdr.jpg", api.GetFileHDRJPEG)
 		r.Mount("/", openapi.Handler(&api))
 		r.Mount("/metrics", promhttp.Handler())
 		r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {

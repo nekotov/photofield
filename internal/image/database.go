@@ -2410,6 +2410,8 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			joinEmbeddings = true
 		}
 
+		joinHDR := options.StackHDR || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
+
 		joinFaces := false
 		var femb []float32
 		var fembInvNorm float32
@@ -2440,7 +2442,7 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 			sql += `
 				FROM infos
 			`
-			if options.StackHDR {
+			if joinHDR {
 				sql += `
 					LEFT JOIN bracket_groups AS hdr_group ON hdr_group.file_id = infos.id
 				`
@@ -2472,6 +2474,17 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 				sql += `
 					AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
 				`
+			}
+			if options.Expression.HDR.Present && options.Expression.HDR.Error == nil {
+				if options.Expression.HDR.Value {
+					sql += `
+						AND hdr_group.file_id IS NOT NULL
+					`
+				} else {
+					sql += `
+						AND hdr_group.file_id IS NULL
+					`
+				}
 			}
 
 			if len(options.Extensions) > 0 {
@@ -2899,6 +2912,8 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 
 		sql := ""
 
+		joinHDR := options.StackHDR || (options.Expression.HDR.Present && options.Expression.HDR.Error == nil)
+
 		sql += `
 			SELECT infos.id, width, height, orientation, color, created_at_unix, created_at_tz_offset,
 				CASE WHEN infos.latitude IS NOT NULL AND infos.longitude IS NOT NULL
@@ -2909,7 +2924,7 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			FROM infos
 			LEFT JOIN clip_emb ON clip_emb.file_id = id
 		`
-		if options.StackHDR {
+		if joinHDR {
 			sql += `
 				LEFT JOIN bracket_groups AS hdr_group ON hdr_group.file_id = infos.id
 			`
@@ -2935,6 +2950,17 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			sql += `
 				AND (hdr_group.file_id IS NULL OR hdr_group.leader_id = infos.id)
 			`
+		}
+		if options.Expression.HDR.Present && options.Expression.HDR.Error == nil {
+			if options.Expression.HDR.Value {
+				sql += `
+					AND hdr_group.file_id IS NOT NULL
+				`
+			} else {
+				sql += `
+					AND hdr_group.file_id IS NULL
+				`
+			}
 		}
 
 		switch options.OrderBy {

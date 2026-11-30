@@ -67,6 +67,7 @@
 
         <search-input
           class="search-input"
+          ref="searchInput"
           v-if="showSearch"
           :hide="selected"
           :loading="query.search && currentScene?.loading"
@@ -169,6 +170,7 @@
           </ui-icon-button>
         </a>
         <ui-icon-button
+          v-if="tasks.length > 0"
           @click="tasksExpanded = !tasksExpanded"
         >
           <ui-spinner
@@ -193,6 +195,7 @@
         @immersive="onImmersive"
         @tasks="tasks => viewerTasks = tasks"
         @reindex="() => reindex()"
+        @search="focusSearch"
         @title="pageTitle = $event"
       >
       </router-view>
@@ -454,6 +457,11 @@ export default {
       }
       this.setQuery({ search: query, f: undefined, sort, layout });
     },
+    focusSearch() {
+      this.$nextTick(() => {
+        this.$refs.searchInput?.open();
+      });
+    },
   }
 }
 </script>
@@ -678,7 +686,20 @@ html .multiselect__spinner {
 
 .top-bar :deep(.mdc-top-app-bar__section--align-start) {
   transition: max-width 0.1s, padding-left 0.2s, padding-right 0.2s;
-  max-width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+
+.top-bar :deep(.mdc-top-app-bar__section--align-end) {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.top-bar :deep(.mdc-top-app-bar__title) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .top-bar.search :deep(.mdc-top-app-bar__section--align-start) {
@@ -690,6 +711,11 @@ html .multiselect__spinner {
 
 .top-bar.search :deep(.mdc-top-app-bar__section) {
   align-items: start;
+}
+
+.top-bar.search :deep(.mdc-top-app-bar__section--align-end) {
+  flex: 1 1 auto;
+  width: 100%;
 }
 
 .tag-dialog :deep(.mdc-dialog__surface) {

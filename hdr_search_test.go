@@ -1,0 +1,117 @@
+package main
+
+import (
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"photofield/internal/image"
+	"photofield/internal/search"
+)
+
+func collectHDRListedPaths(t *testing.T, db *image.Database, query string, stackHDR bool) []string {
+	t.Helper()
+
+	parsed, err := search.Parse(query)
+	if err != nil {
+		t.Fatalf("parse %q: %v", query, err)
+	}
+	expr, err := parsed.Expression()
+	if err != nil {
+		t.Fatalf("expression %q: %v", query, err)
+	}
+
+	var paths []string
+	results, _ := db.List([]string{"/photos"}, image.ListOptions{
+		Expression: expr,
+		StackHDR:   stackHDR,
+	})
+	for result := range results {
+		path, ok := db.GetPathFromId(result.Id)
+		if !ok {
+			t.Fatalf("missing path for image id %d", result.Id)
+		}
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func TestListHDRQualifier(t *testing.T) {
+	db := image.NewDatabase(filepath.Join(t.TempDir(), "photofield.db"), migrations)
+	defer db.Close()
+
+	paths := []string{
+		"/photos/hdr-leader.jpg",
+		"/photos/hdr-member.jpg",
+		"/photos/in-camera.jpg",
+		"/photos/normal.jpg",
+	}
+	for _, path := range paths {
+		if err := db.Write(path, image.Info{}, image.AppendPath); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	<-db.CommitBarrier()
+
+	ids := make(map[string]image.ImageId, len(paths))
+	infos, _ := db.List([]string{"/photos"}, image.ListOptions{})
+	for info := range infos {
+		path, ok := db.GetPathFromId(info.Id)
+		if !ok {
+			t.Fatalf("missing path for image id %d", info.Id)
+		}
+		ids[path] = info.Id
+	}
+
+	leaderId := ids["/photos/hdr-leader.jpg"]
+	inCameraId := ids["/photos/in-camera.jpg"]
+	if err := db.ReplaceBracketGroups([]image.BracketGroupRecord{
+		{FileId: leaderId, GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
+		{FileId: ids["/photos/hdr-member.jpg"], GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
+		{FileId: inCameraId, GroupId: "in-camera-1", LeaderId: inCameraId, MemberIndex: 0, MemberCount: 1, Complete: true, Kind: image.BracketKindInCameraHDR},
+	}); err != nil {
+		t.Fatalf("replace bracket groups: %v", err)
+	}
+
+	testCases := []struct {
+		name     string
+		query    string
+		stackHDR bool
+		expect   []string
+	}{
+		{
+			name:     "stacks true filter to leaders and in-camera HDR",
+			query:    "hdr:true",
+			stackHDR: true,
+			expect:   []string{"/photos/hdr-leader.jpg", "/photos/in-camera.jpg"},
+		},
+		{
+			name:     "stacks false keeps every bracket frame",
+			query:    "hdr:true",
+			stackHDR: false,
+			expect:   []string{"/photos/hdr-leader.jpg", "/photos/hdr-member.jpg", "/photos/in-camera.jpg"},
+		},
+		{
+			name:     "false excludes grouped photos",
+			query:    "hdr:false",
+			stackHDR: true,
+			expect:   []string{"/photos/normal.jpg"},
+		},
+		{
+			name:     "negation excludes grouped photos",
+			query:    "NOT hdr:true",
+			stackHDR: true,
+			expect:   []string{"/photos/normal.jpg"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			paths := collectHDRListedPaths(t, db, tc.query, tc.stackHDR)
+			if !slices.Equal(paths, tc.expect) {
+				t.Fatalf("query %q paths = %v, want %v", tc.query, paths, tc.expect)
+			}
+		})
+	}
+}

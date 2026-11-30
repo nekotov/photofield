@@ -82,31 +82,57 @@
         :title="photo.location"
         outlined
       ></detail-item>
-      <div v-if="photo.hdr" class="hdr-actions">
+      <div class="photo-actions">
         <a
-          v-if="hdrPreviewUrl"
-          class="hdr-action"
-          :href="hdrPreviewUrl"
-          target="_blank"
-        >
-          Open HDR preview
-        </a>
-        <a
-          v-if="bracketDownloadUrl"
-          class="hdr-action"
-          :href="bracketDownloadUrl"
+          v-if="downloadUrl"
+          class="photo-action"
+          :href="downloadUrl"
           download
         >
-          Download all {{ photo.hdr.member_count }} frames
+          Download image
         </a>
-        <a
-          v-if="mergedDngUrl"
-          class="hdr-action"
-          :href="mergedDngUrl"
-          download
-        >
-          Download merged DNG
-        </a>
+        <template v-if="photo.hdr">
+          <a
+            v-if="hdrPreviewUrl"
+            class="photo-action"
+            :href="hdrPreviewUrl"
+            target="_blank"
+          >
+            Open HDR preview
+          </a>
+          <a
+            v-if="hdrJpegUrl"
+            class="photo-action"
+            :href="hdrJpegUrl"
+            download
+          >
+            Download HDR JPEG
+          </a>
+          <a
+            v-if="hdrTiffUrl"
+            class="photo-action"
+            :href="hdrTiffUrl"
+            download
+          >
+            Download HDR TIFF (16-bit)
+          </a>
+          <a
+            v-if="bracketDownloadUrl"
+            class="photo-action"
+            :href="bracketDownloadUrl"
+            download
+          >
+            Download all {{ photo.hdr.member_count }} frames
+          </a>
+          <a
+            v-if="mergedDngUrl"
+            class="photo-action"
+            :href="mergedDngUrl"
+            download
+          >
+            Download merged DNG (desktop)
+          </a>
+        </template>
       </div>
       <Map
         v-if="geoview"
@@ -127,7 +153,7 @@ import { useRegion, useRegionTags } from '../use';
 import DetailItem from './DetailItem.vue';
 import Map from './Map.vue';
 import Tags from './Tags.vue';
-import { useApi, getPreviewUrl, getBracketDownloadUrl, getMergedDngUrl } from '../api';
+import { useApi, getPreviewUrl, getDownloadUrl, getBracketDownloadUrl, getMergedDngUrl, getHdrTiffUrl, getHdrJpegUrl } from '../api';
 
 const FACES_IMAGE_HEIGHT = 72; // px, display size of each face crop
 const FACES_BUFFER = 1.2;      // matches server-side faceBuffer in faces.go
@@ -246,6 +272,21 @@ const hdrPreviewUrl = computed(() => {
   return getPreviewUrl(photo.value.id, "hdr.jpg", { w: 1616, h: 1080 });
 });
 
+const downloadUrl = computed(() => {
+  if (!photo.value?.id || !photo.value?.filename) return null;
+  return getDownloadUrl(photo.value.id, photo.value.filename);
+});
+
+const hdrJpegUrl = computed(() => {
+  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  return getHdrJpegUrl(photo.value.id);
+});
+
+const hdrTiffUrl = computed(() => {
+  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  return getHdrTiffUrl(photo.value.id);
+});
+
 const bracketDownloadUrl = computed(() => {
   if (!photo.value?.hdr || !photo.value?.id) return null;
   if (photo.value.hdr.member_count < 2) return null;
@@ -331,14 +372,14 @@ const mergedDngUrl = computed(() => {
   display: block;
 }
 
-.hdr-actions {
+.photo-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px 24px 16px;
 }
 
-.hdr-action {
+.photo-action {
   display: block;
   padding: 12px 16px;
   border-radius: 8px;

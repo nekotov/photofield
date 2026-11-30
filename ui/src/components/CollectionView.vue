@@ -18,7 +18,7 @@
       <h1>No photos found</h1>
       <p>This may be because:</p>
       <ul>
-        <li v-if="search">Search filters excluding all photos (check tag:, created:, or t: filters)</li>
+        <li v-if="search">Search filters excluding all photos (check tag:, created:, hdr:, or t: filters)</li>
         <li>The collection needs to be rescanned for new or updated photos</li>
         <li>No supported image files (.jpg, .png, .avif, etc.) in the collection directories</li>
         <li>Collection directories are empty or don't exist</li>
@@ -98,6 +98,7 @@
       @navigate="navigate($event)"
       @exit="exit()"
       @info="setDetails(!showDetails)"
+      @search="onPhotoSearch"
     ></controls>
 
     <transition>
@@ -143,6 +144,7 @@ const emit = defineEmits({
   viewport: null,
   scenes: null,
   reindex: null,
+  search: null,
 });
 
 const {
@@ -197,6 +199,18 @@ const exit = async () => {
 const onSwipeUp = () => {
   if (containerWidth.value > 700) return;
   setDetails(true);
+}
+
+const onPhotoSearch = async () => {
+  await router.push({
+    name: "collection",
+    params: {
+      collectionId: collectionId.value,
+    },
+    query: route.query,
+    hash: "",
+  });
+  emit("search");
 }
 
 const scrollScene = ref(null);

@@ -97,16 +97,8 @@ func (*Api) GetFileBracketDownload(w http.ResponseWriter, r *http.Request) {
 
 // GetFileMergedDNG streams the cached merged HDR DNG for a bracket group.
 func (*Api) GetFileMergedDNG(w http.ResponseWriter, r *http.Request) {
-	idValue := chi.URLParam(r, "id")
-	id, err := strconv.ParseUint(idValue, 10, 32)
-	if err != nil {
-		problem(w, r, http.StatusBadRequest, "Invalid file id")
-		return
-	}
-
-	group, ok := imageSource.GetBracketGroup(image.ImageId(id))
-	if !ok || group.MemberCount < 2 {
-		problem(w, r, http.StatusNotFound, "No HDR bracket set for this file")
+	group, base, ok := hdrDownloadTarget(w, r)
+	if !ok {
 		return
 	}
 	if globalHDR == nil {
@@ -119,14 +111,83 @@ func (*Api) GetFileMergedDNG(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	leaderPath, err := imageSource.GetImagePath(group.LeaderId)
-	if err != nil {
-		problem(w, r, http.StatusInternalServerError, "Unable to find bracket leader")
-		return
-	}
-	base := strings.TrimSuffix(filepath.Base(leaderPath), filepath.Ext(leaderPath))
 	w.Header().Set("Content-Type", "image/x-adobe-dng")
 	w.Header().Set("Content-Disposition", contentDisposition(base+"-HDR.dng"))
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.ServeFile(w, r, path)
+}
+
+// GetFileHDRTIFF streams a 16-bit integer TIFF rendered from the merged HDR
+// DNG. The merged DNG itself is a floating-point Linear Raw DNG which mobile
+// raw pipelines do not import.
+func (*Api) GetFileHDRTIFF(w http.ResponseWriter, r *http.Request) {
+	serveHDRMobile(w, r, true)
+}
+
+// GetFileHDRJPEG streams a JPEG rendered from the merged HDR DNG for phone
+// galleries that cannot import floating-point DNGs.
+func (*Api) GetFileHDRJPEG(w http.ResponseWriter, r *http.Request) {
+	serveHDRMobile(w, r, false)
+}
+
+func serveHDRMobile(w http.ResponseWriter, r *http.Request, wantTIFF bool) {
+	group, base, ok := hdrDownloadTarget(w, r)
+	if !ok {
+		return
+	}
+	if globalHDR == nil {
+		problem(w, r, http.StatusNotFound, "HDR service unavailable")
+		return
+	}
+	if _, err := os.Stat(globalHDR.DNGPath(group.GroupId)); err != nil {
+		problem(w, r, http.StatusNotFound, "Merged DNG is not ready yet")
+		return
+	}
+
+	tiffPath, jpegPath, err := globalHDR.EnsureMobileExport(r.Context(), group.GroupId)
+	if err != nil {
+		log.Printf("hdr mobile export: %v", err)
+		problem(w, r, http.StatusInternalServerError, "Unable to generate mobile HDR export")
+		return
+	}
+
+	path := jpegPath
+	contentType := "image/jpeg"
+	name := base + "-HDR.jpg"
+	if wantTIFF {
+		path = tiffPath
+		contentType = "image/tiff"
+		name = base + "-HDR-16bit.tif"
+	}
+	if _, err := os.Stat(path); err != nil {
+		problem(w, r, http.StatusNotFound, "Mobile HDR export is not ready")
+		return
+	}
+
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", contentDisposition(name))
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.ServeFile(w, r, path)
+}
+
+func hdrDownloadTarget(w http.ResponseWriter, r *http.Request) (image.BracketGroup, string, bool) {
+	idValue := chi.URLParam(r, "id")
+	id, err := strconv.ParseUint(idValue, 10, 32)
+	if err != nil {
+		problem(w, r, http.StatusBadRequest, "Invalid file id")
+		return image.BracketGroup{}, "", false
+	}
+
+	group, ok := imageSource.GetBracketGroup(image.ImageId(id))
+	if !ok || group.MemberCount < 2 {
+		problem(w, r, http.StatusNotFound, "No HDR bracket set for this file")
+		return image.BracketGroup{}, "", false
+	}
+	leaderPath, err := imageSource.GetImagePath(group.LeaderId)
+	if err != nil {
+		problem(w, r, http.StatusInternalServerError, "Unable to find bracket leader")
+		return image.BracketGroup{}, "", false
+	}
+	base := strings.TrimSuffix(filepath.Base(leaderPath), filepath.Ext(leaderPath))
+	return group, base, true
 }

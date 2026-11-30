@@ -12,6 +12,10 @@ type Config struct {
 	// PreviewSize is the long edge of the generated preview.
 	PreviewSize int `json:"preview_size"`
 
+	// MobileSize is the long edge of the JPEG and 16-bit TIFF exports
+	// generated for phones and Lightroom mobile.
+	MobileSize int `json:"mobile_size"`
+
 	// Sharpen is passed to Lightcraft's detail.sharpenAmount control.
 	Sharpen float64 `json:"sharpen"`
 

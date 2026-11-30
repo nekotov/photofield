@@ -209,6 +209,14 @@ export function getMergedDngUrl(id) {
   return `${host()}/files/${id}/hdr.dng`;
 }
 
+export function getHdrTiffUrl(id) {
+  return `${host()}/files/${id}/hdr.tif`;
+}
+
+export function getHdrJpegUrl(id) {
+  return `${host()}/files/${id}/hdr.jpg`;
+}
+
 export async function getGeotagTracks() {
   return get(`/geotag/tracks`);
 }

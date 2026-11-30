@@ -11,6 +11,14 @@
         light
         class="icon"
         size="32"
+        @click="emit('search')"
+      >
+        search
+      </ui-icon>
+      <ui-icon
+        light
+        class="icon"
+        size="32"
         @click="emit('info')"
       >
         info_outline
@@ -80,6 +88,7 @@ const emit = defineEmits([
   "navigate",
   "exit",
   "info",
+  "search",
 ]);
 
 const { idle } = useIdle(5000, {

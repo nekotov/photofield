@@ -49,6 +49,15 @@
         v-model="imageId"
         :scene="scene"
       />
+      <chip
+        icon="hdr_on"
+        :text="hdrFilter === false ? 'No HDR' : 'HDR'"
+        clickable
+        :selected="hdrFilter !== null"
+        :removable="hdrFilter !== null"
+        @click="toggleHdr"
+        @remove="clearHdr"
+      />
       <SliderChip
         v-if="searchAttributes.supportsSimilarity"
         v-model="threshold"
@@ -95,6 +104,7 @@ import { watchDebounced } from '@vueuse/core'
 import DateChip from './chips/DateChip.vue';
 import SliderChip from './chips/SliderChip.vue';
 import ImageChip from './chips/ImageChip.vue';
+import Chip from './chips/Chip.vue';
 import dateFormat from 'date-fns/format';
 import parseISO from 'date-fns/parseISO';
 import HighlightedInput from './HighlightedInput.vue';
@@ -155,6 +165,14 @@ const toggle = async () => {
     input.value?.focus();
   }
 }
+
+const open = async () => {
+  active.value = true;
+  await nextTick();
+  input.value?.focus();
+}
+
+defineExpose({ open, toggle });
 const createdAfterQualifier = {
   name: "createdAfter",
   regex: /created:>=(\d{4}-\d{2}-\d{2})/,
@@ -226,6 +244,19 @@ const faceIdQualifier = {
   },
 }
 
+const hdrQualifier = {
+  name: "hdr",
+  regex: /\b(NOT\s+)?hdr:(true|false|1|0|yes|no)\b/i,
+  parse: (not, str) => {
+    const value = ["true", "1", "yes"].includes(str.toLowerCase());
+    return not ? !value : value;
+  },
+  replace: (value) => {
+    if (value === null || value === undefined) return '';
+    return `hdr:${value}`;
+  },
+}
+
 const qualifiers = [
   createdAfterQualifier,
   createdBeforeQualifier,
@@ -234,6 +265,7 @@ const qualifiers = [
   thresholdQualifier,
   imageIdQualifier,
   faceIdQualifier,
+  hdrQualifier,
 ];
 
 const extract = (qualifier) => {
@@ -317,6 +349,18 @@ const faceId = computed({
   get: () => extract(faceIdQualifier),
   set: (value) => inject(faceIdQualifier, value),
 });
+
+const hdrFilter = computed(() => {
+  return extract(hdrQualifier);
+});
+
+const toggleHdr = () => {
+  inject(hdrQualifier, hdrFilter.value !== null ? null : true);
+};
+
+const clearHdr = () => {
+  inject(hdrQualifier, null);
+};
 
 const leftoverText = computed(() => {
   let text = inputValue.value;

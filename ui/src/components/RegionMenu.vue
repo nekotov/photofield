@@ -64,6 +64,22 @@
           Open HDR Preview
         </ui-nav-item>
         <ui-nav-item
+          v-if="hdrJpegUrl"
+          :href="hdrJpegUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Download HDR JPEG
+        </ui-nav-item>
+        <ui-nav-item
+          v-if="hdrTiffUrl"
+          :href="hdrTiffUrl"
+          target="_blank"
+          @click="$emit('close')"
+        >
+          Download HDR TIFF (16-bit)
+        </ui-nav-item>
+        <ui-nav-item
           v-if="region.data.hdr && region.data.hdr.member_count > 1"
           :href="bracketDownloadUrl"
           target="_blank"
@@ -77,7 +93,7 @@
           target="_blank"
           @click="$emit('close')"
         >
-          Download merged DNG
+          Download merged DNG (desktop)
         </ui-nav-item>
         <ui-nav-item
           v-if="albumUrl"
@@ -134,7 +150,7 @@ import { copyImageToClipboard } from 'copy-image-clipboard';
 
 import TileViewer from './TileViewer.vue';
 import ExpandButton from './ExpandButton.vue';
-import { getBracketDownloadUrl, getDownloadUrl, getFileUrl, getMergedDngUrl, getPreviewUrl, getThumbnailUrl } from '../api';
+import { getBracketDownloadUrl, getDownloadUrl, getFileUrl, getHdrJpegUrl, getHdrTiffUrl, getMergedDngUrl, getPreviewUrl, getThumbnailUrl } from '../api';
 import { computed, ref } from 'vue';
 import { useViewport } from '../use';
 import { useRoute } from 'vue-router';
@@ -217,6 +233,16 @@ export default {
       const data = this.region?.data;
       if (!data || !data.id || !data.hdr?.merged_dng) return null;
       return getMergedDngUrl(data.id);
+    },
+    hdrJpegUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      return getHdrJpegUrl(data.id);
+    },
+    hdrTiffUrl() {
+      const data = this.region?.data;
+      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      return getHdrTiffUrl(data.id);
     },
     hdrPreviewUrl() {
       const data = this.region?.data;

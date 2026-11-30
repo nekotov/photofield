@@ -31,6 +31,7 @@ type Expression struct {
 	Filter      String    `json:"filter,omitempty"`
 	Tags        Strings   `json:"tags,omitempty"`
 	Filenames   Strings   `json:"filename,omitempty"`
+	HDR         Bool      `json:"hdr,omitempty"`
 	Image       Int64     `json:"img,omitempty"`
 	Face        Int64     `json:"face,omitempty"`
 
@@ -47,6 +48,7 @@ var validQualifiers = []string{
 	"filter",
 	"tag",
 	"filename",
+	"hdr",
 	"img",
 	"face",
 }
@@ -102,6 +104,9 @@ func (q *Query) Expression() (Expression, error) {
 	for _, filename := range expr.Filenames {
 		expr.addFieldError(filename.FieldMeta)
 	}
+
+	expr.HDR = q.ExpressionBool("hdr")
+	expr.addFieldError(expr.HDR.FieldMeta)
 
 	expr.Image = q.ExpressionInt("img")
 	expr.addFieldError(expr.Image.FieldMeta)

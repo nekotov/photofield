@@ -121,6 +121,14 @@
           >
             {{ bracketDownloadLabel }}
           </a>
+          <button
+            v-if="photo.hdr.member_count > 1"
+            type="button"
+            class="photo-action"
+            @click="showSequence = true"
+          >
+            View all {{ photo.hdr.member_count }} frames
+          </button>
           <a
             v-if="mergedDngUrl"
             class="photo-action"
@@ -138,6 +146,13 @@
         :geoview="geoview"
       ></Map>
     </dl>
+    <sequence-dialog
+      v-if="showSequence && photo?.hdr"
+      v-model="showSequence"
+      :file-id="photo.id"
+      :kind="photo.hdr.kind"
+      :member-count="photo.hdr.member_count"
+    ></sequence-dialog>
   </div>
 </template>
 
@@ -150,6 +165,7 @@ import { useRegion, useRegionTags } from '../use';
 import DetailItem from './DetailItem.vue';
 import Map from './Map.vue';
 import Tags from './Tags.vue';
+import SequenceDialog from './SequenceDialog.vue';
 import { useApi, getPreviewUrl, getDownloadUrl, getBracketDownloadUrl, getMergedDngUrl, getHdrTiffUrl, getHdrJpegUrl } from '../api';
 
 const FACES_IMAGE_HEIGHT = 72; // px, display size of each face crop
@@ -174,6 +190,7 @@ const tagsSupported = computed(() => capabilities.value?.tags?.supported);
 
 const background = ref(null);
 const container = ref(null);
+const showSequence = ref(false);
 
 useSwipe(container, {
   onSwipeEnd(event, direction) {
@@ -415,6 +432,9 @@ const mergedDngUrl = computed(() => {
   text-decoration: none;
   text-align: center;
   font-weight: 600;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 </style>

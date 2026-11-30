@@ -89,6 +89,12 @@
         >
           {{ bracketDownloadLabel }}
         </ui-nav-item>
+        <ui-item
+          v-if="region.data.hdr && region.data.hdr.member_count > 1"
+          @click="showSequence = true"
+        >
+          View all {{ region.data.hdr.member_count }} frames
+        </ui-item>
         <ui-nav-item
           v-if="region.data.hdr && region.data.hdr.merged_dng"
           :href="mergedDngUrl"
@@ -145,6 +151,13 @@
     </ui-card-actions>
     <!-- <pre>{{ region }}</pre> -->
   </ui-card>
+  <sequence-dialog
+    v-if="showSequence && region?.data?.hdr"
+    v-model="showSequence"
+    :file-id="region.data.id"
+    :kind="region.data.hdr.kind"
+    :member-count="region.data.hdr.member_count"
+  ></sequence-dialog>
 </template>
 
 <script>
@@ -152,6 +165,7 @@ import { copyImageToClipboard } from 'copy-image-clipboard';
 
 import TileViewer from './TileViewer.vue';
 import ExpandButton from './ExpandButton.vue';
+import SequenceDialog from './SequenceDialog.vue';
 import { getBracketDownloadUrl, getDownloadUrl, getFileUrl, getHdrJpegUrl, getHdrTiffUrl, getMergedDngUrl, getPreviewUrl, getThumbnailUrl } from '../api';
 import { computed, ref } from 'vue';
 import { useViewport } from '../use';
@@ -160,11 +174,12 @@ import { useRoute } from 'vue-router';
 export default {
   props: ["region", "scene", "flip", "tileSize"],
   emits: ["close", "search"],
-  components: { TileViewer, ExpandButton },
+  components: { TileViewer, ExpandButton, SequenceDialog },
   data() {
     return {
       menuWidth: 240,
       expanded: false,
+      showSequence: false,
     }
   },
   setup(props) {

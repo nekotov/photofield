@@ -170,6 +170,37 @@ func serveHDRMobile(w http.ResponseWriter, r *http.Request, wantTIFF bool) {
 	http.ServeFile(w, r, path)
 }
 
+// GetFileSequence lists every frame in an HDR or continuous group so the UI
+// can show and download individual frames without unstacking the gallery.
+func (*Api) GetFileSequence(w http.ResponseWriter, r *http.Request) {
+	group, _, ok := hdrDownloadTarget(w, r)
+	if !ok {
+		return
+	}
+	members := imageSource.GetBracketMembers(group.GroupId)
+	items := make([]sequenceFrame, 0, len(members))
+	for _, member := range members {
+		items = append(items, sequenceFrame{
+			Id:       int(member.Id),
+			FileName: filepath.Base(member.Path),
+			Index:    member.MemberIndex,
+			EV:       member.EV,
+		})
+	}
+	respond(w, r, http.StatusOK, struct {
+		Items []sequenceFrame `json:"items"`
+	}{
+		Items: items,
+	})
+}
+
+type sequenceFrame struct {
+	Id       int     `json:"id"`
+	FileName string  `json:"file_name"`
+	Index    int     `json:"index"`
+	EV       float64 `json:"ev"`
+}
+
 func hdrDownloadTarget(w http.ResponseWriter, r *http.Request) (image.BracketGroup, string, bool) {
 	idValue := chi.URLParam(r, "id")
 	id, err := strconv.ParseUint(idValue, 10, 32)

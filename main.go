@@ -2581,6 +2581,7 @@ func main() {
 
 		var api Api
 		r.Get("/files/{id}/bracket", api.GetFileBracketDownload)
+		r.Get("/files/{id}/sequence", api.GetFileSequence)
 		r.Get("/files/{id}/hdr.dng", api.GetFileMergedDNG)
 		r.Get("/files/{id}/hdr.tif", api.GetFileHDRTIFF)
 		r.Get("/files/{id}/hdr.jpg", api.GetFileHDRJPEG)

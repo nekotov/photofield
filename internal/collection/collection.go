@@ -91,10 +91,15 @@ func (collection *Collection) Expand() []Collection {
 			}
 			name := entry.Name()
 			child := Collection{
-				Name:       name,
-				Dirs:       []string{filepath.Join(collectionDir, name)},
-				Limit:      collection.Limit,
-				IndexLimit: collection.IndexLimit,
+				Name:          name,
+				Dirs:          []string{filepath.Join(collectionDir, name)},
+				Layout:        collection.Layout,
+				Sort:          collection.Sort,
+				Limit:         collection.Limit,
+				IndexLimit:    collection.IndexLimit,
+				Author:        collection.Author,
+				License:       collection.License,
+				CombineBursts: collection.CombineBursts,
 			}
 			child.MakeValid()
 			collections = append(collections, child)

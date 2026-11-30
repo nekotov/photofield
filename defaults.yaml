@@ -32,9 +32,10 @@ collections:
 author: ""
 license: ""
 
-# Combine continuous shooting bursts into a single gallery cover. Individual
-# collections can override this with `combine_bursts: false`.
-combine_bursts: true
+# Combine continuous shooting bursts into a single gallery cover. Defaults to
+# true when omitted. Individual collections can override this too.
+#
+# combine_bursts: false
 
 # Default layout of all collections
 layout:

@@ -129,29 +129,30 @@ func (d *ShuffleDependency) UpdatedAt() time.Time {
 }
 
 type Scene struct {
-	Id            SceneId        `json:"id"`
-	CreatedAt     time.Time      `json:"created_at"`
-	Search        string         `json:"search,omitempty"`
-	SearchTokens  []search.Token `json:"search_tokens,omitempty"`
-	ExpandGroup   string         `json:"expand_group,omitempty"`
-	Author        string         `json:"author,omitempty"`
-	License       string         `json:"license,omitempty"`
-	Loading       bool           `json:"loading"`
-	LoadCount     int            `json:"load_count,omitempty"`
-	LoadUnit      string         `json:"load_unit,omitempty"`
-	Error         string         `json:"error,omitempty"`
-	Fonts         Fonts          `json:"-"`
-	Bounds        Rect           `json:"bounds"`
-	Photos        []Photo        `json:"-"`
-	PhotoCrops    []Rect         `json:"-"`
-	PhotoIndex    *rtree.RTree   `json:"-"`
-	FileCount     int            `json:"file_count"`
-	Solids        []Solid        `json:"-"`
-	Texts         []Text         `json:"-"`
-	ClusterPhotos []Photo        `json:"-"`
-	RegionSource  RegionSource   `json:"-"`
-	Stale         bool           `json:"stale"`
-	Dependencies  []Dependency   `json:"-"`
+	Id             SceneId        `json:"id"`
+	CreatedAt      time.Time      `json:"created_at"`
+	Search         string         `json:"search,omitempty"`
+	SearchTokens   []search.Token `json:"search_tokens,omitempty"`
+	ExpandGroup    string         `json:"expand_group,omitempty"`
+	Author         string         `json:"author,omitempty"`
+	License        string         `json:"license,omitempty"`
+	HideBurstMarks bool           `json:"hide_burst_marks,omitempty"`
+	Loading        bool           `json:"loading"`
+	LoadCount      int            `json:"load_count,omitempty"`
+	LoadUnit       string         `json:"load_unit,omitempty"`
+	Error          string         `json:"error,omitempty"`
+	Fonts          Fonts          `json:"-"`
+	Bounds         Rect           `json:"bounds"`
+	Photos         []Photo        `json:"-"`
+	PhotoCrops     []Rect         `json:"-"`
+	PhotoIndex     *rtree.RTree   `json:"-"`
+	FileCount      int            `json:"file_count"`
+	Solids         []Solid        `json:"-"`
+	Texts          []Text         `json:"-"`
+	ClusterPhotos  []Photo        `json:"-"`
+	RegionSource   RegionSource   `json:"-"`
+	Stale          bool           `json:"stale"`
+	Dependencies   []Dependency   `json:"-"`
 }
 
 func (scene *Scene) BuildIndex() {

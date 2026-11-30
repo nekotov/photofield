@@ -84,6 +84,7 @@ func (source *SceneSource) loadScene(config SceneConfig, imageSource *image.Sour
 	if config.Collection != nil {
 		scene.Author = config.Collection.Author
 		scene.License = config.Collection.License
+		scene.HideBurstMarks = !config.Collection.CombineBurstsEnabled()
 	}
 
 	// Compute shuffle seed for SQL ordering (UnixMilli is important for LCG random shuffling)

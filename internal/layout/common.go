@@ -335,6 +335,9 @@ func (regionSource PhotoRegionSource) GetGroupMarksFromBounds(rect render.Rect, 
 		if info.GroupKind == "" {
 			continue
 		}
+		if scene.HideBurstMarks && info.GroupKind == image.BracketKindContinuous {
+			continue
+		}
 		if scene.ExpandGroup != "" && info.GroupId == scene.ExpandGroup {
 			continue
 		}

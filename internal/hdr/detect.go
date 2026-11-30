@@ -83,20 +83,31 @@ func Records(groups []Group) []image.BracketGroupRecord {
 }
 
 func filterRows(rows []image.BracketMetaRow, extensions []string) []image.BracketMetaRow {
-	if len(extensions) == 0 {
-		return rows
-	}
 	allowed := make(map[string]struct{}, len(extensions))
 	for _, ext := range extensions {
 		allowed[strings.ToLower(ext)] = struct{}{}
 	}
 	out := rows[:0]
 	for _, row := range rows {
-		if _, ok := allowed[strings.ToLower(filepath.Ext(row.Path))]; ok {
-			out = append(out, row)
+		if isHDROutputPath(row.Path) {
+			continue
 		}
+		if len(extensions) > 0 {
+			if _, ok := allowed[strings.ToLower(filepath.Ext(row.Path))]; !ok {
+				continue
+			}
+		}
+		out = append(out, row)
 	}
 	return out
+}
+
+// isHDROutputPath reports whether a file is one of the exports produced by
+// Photofield's own HDR merge. These files are already combined and must not be
+// folded back into bracket groups when copied into a processed album.
+func isHDROutputPath(path string) bool {
+	name := strings.ToLower(filepath.Base(path))
+	return strings.Contains(name, "-hdr.") || strings.Contains(name, "-hdr-16bit.")
 }
 
 func splitBursts(rows []image.BracketMetaRow) [][]image.BracketMetaRow {
@@ -219,6 +230,9 @@ func groupBurst(burst []image.BracketMetaRow) (Group, bool) {
 		if ev < minEV-0.5 || ev > maxEV+0.5 {
 			continue
 		}
+		if !matchesCandidateDimensions(row, candidates) {
+			continue
+		}
 		members = append(members, row)
 	}
 	sort.SliceStable(members, func(i, j int) bool {
@@ -248,6 +262,24 @@ func groupBurst(burst []image.BracketMetaRow) (Group, bool) {
 		Members:  members,
 		EVSpan:   span,
 	}, true
+}
+
+// matchesCandidateDimensions rejects unrelated files, such as a processed
+// HDR export, that happen to share a timestamp with a bracket set. Unknown
+// dimensions are allowed through for backwards compatibility.
+func matchesCandidateDimensions(row image.BracketMetaRow, candidates []image.BracketMetaRow) bool {
+	if row.Width <= 0 || row.Height <= 0 {
+		return true
+	}
+	for _, candidate := range candidates {
+		if candidate.Width <= 0 || candidate.Height <= 0 {
+			return true
+		}
+		if row.Width == candidate.Width && row.Height == candidate.Height {
+			return true
+		}
+	}
+	return false
 }
 
 func isCandidate(row image.BracketMetaRow) bool {

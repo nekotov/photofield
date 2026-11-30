@@ -196,3 +196,42 @@ func TestDetectGroupsContinuousSequence(t *testing.T) {
 		t.Fatalf("unexpected continuous leaders: %d, %d", groups[0].Leader.Id, groups[1].Leader.Id)
 	}
 }
+
+func TestDetectGroupsSkipsDifferentSizeHDRFrame(t *testing.T) {
+	base := time.Date(2026, 11, 28, 16, 1, 0, 0, time.UTC)
+	zero := testRow(2, base.Add(1*time.Second), "", 0, 0, 0)
+	zero.Width = 2000
+	zero.Height = 3000
+	rows := []image.BracketMetaRow{
+		testRow(1, base, "Single-frame - Exposure Bracketing", 1, 3, -3),
+		zero,
+		testRow(3, base.Add(2*time.Second), "Single-frame - Exposure Bracketing", 3, 3, 3),
+	}
+
+	groups := DetectGroups(rows, []string{".arw"})
+	if len(groups) != 1 {
+		t.Fatalf("expected 1 group, got %d", len(groups))
+	}
+	if len(groups[0].Members) != 2 {
+		t.Fatalf("expected 2 members, got %d: %+v", len(groups[0].Members), groups[0].Members)
+	}
+}
+
+func TestDetectGroupsSkipsHDROutputPath(t *testing.T) {
+	base := time.Date(2026, 11, 28, 16, 1, 0, 0, time.UTC)
+	output := testRow(2, base.Add(1*time.Second), "", 0, 0, 0)
+	output.Path = "/photos/DSC00755-HDR-16bit.dng"
+	rows := []image.BracketMetaRow{
+		testRow(1, base, "Single-frame - Exposure Bracketing", 1, 3, -3),
+		output,
+		testRow(3, base.Add(2*time.Second), "Single-frame - Exposure Bracketing", 3, 3, 3),
+	}
+
+	groups := DetectGroups(rows, []string{".arw"})
+	if len(groups) != 1 {
+		t.Fatalf("expected 1 group, got %d", len(groups))
+	}
+	if len(groups[0].Members) != 2 {
+		t.Fatalf("expected 2 members, got %d: %+v", len(groups[0].Members), groups[0].Members)
+	}
+}

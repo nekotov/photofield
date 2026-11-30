@@ -8,10 +8,12 @@ import (
 const (
 	BracketKindBracket     = "bracket"
 	BracketKindInCameraHDR = "in-camera-hdr"
+	BracketKindContinuous  = "continuous"
 )
 
 // BracketMeta is the exposure/bracketing metadata used to detect HDR bracket
-// sets. It is kept separately from Info in the cache database.
+// sets and continuous sequences. It is kept separately from Info in the cache
+// database.
 type BracketMeta struct {
 	CameraModel          string
 	ReleaseMode          string

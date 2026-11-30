@@ -1,6 +1,7 @@
 package hdr
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -104,5 +105,73 @@ func TestDetectGroupsSkipsLoneBracketFrame(t *testing.T) {
 	groups := DetectGroups([]image.BracketMetaRow{row}, []string{".arw"})
 	if len(groups) != 0 {
 		t.Fatalf("expected no groups, got %d", len(groups))
+	}
+}
+
+func TestDetectGroupsContinuousSequenceSameTimestamp(t *testing.T) {
+	base := time.Date(2026, 11, 28, 10, 35, 41, 0, time.UTC)
+	mode := "Continuous - Speed/Advance Priority"
+	// Database ordering can put frames with the same captured second in
+	// reverse sequence order. Detection must sort by sequence number.
+	rows := []image.BracketMetaRow{
+		testRow(7, base, mode, 4, 0, 0),
+		testRow(8, base, mode, 3, 0, 0),
+		testRow(9, base, mode, 2, 0, 0),
+		testRow(10, base, mode, 1, 0, 0),
+	}
+
+	groups := DetectGroups(rows, []string{".arw"})
+	if len(groups) != 1 {
+		t.Fatalf("expected 1 continuous group, got %d: %+v", len(groups), groups)
+	}
+	group := groups[0]
+	if len(group.Members) != 4 {
+		t.Fatalf("expected 4 members, got %d", len(group.Members))
+	}
+	if group.Leader.Id != 10 {
+		t.Fatalf("expected frame 10 as leader, got %d", group.Leader.Id)
+	}
+	wantOrder := []image.ImageId{10, 9, 8, 7}
+	for i, want := range wantOrder {
+		if group.Members[i].Id != want {
+			t.Fatalf("member %d: got %d, want %d", i, group.Members[i].Id, want)
+		}
+	}
+}
+
+func TestDetectGroupsContinuousSequence(t *testing.T) {
+	base := time.Date(2026, 11, 28, 10, 35, 41, 0, time.UTC)
+	mode := "Continuous - Speed/Advance Priority"
+	rows := []image.BracketMetaRow{
+		testRow(1, base, mode, 1, 0, 0),
+		testRow(2, base.Add(200*time.Millisecond), mode, 2, 0, 0),
+		testRow(3, base.Add(400*time.Millisecond), mode, 3, 0, 0),
+		testRow(4, base.Add(600*time.Millisecond), mode, 4, 0, 0),
+		testRow(5, base.Add(2*time.Second), mode, 1, 0, 0),
+		testRow(6, base.Add(2200*time.Millisecond), mode, 2, 0, 0),
+		testRow(7, base.Add(2400*time.Millisecond), mode, 3, 0, 0),
+	}
+
+	groups := DetectGroups(rows, []string{".arw"})
+	if len(groups) != 2 {
+		t.Fatalf("expected 2 continuous groups, got %d: %+v", len(groups), groups)
+	}
+	for i, wantMembers := range []int{4, 3} {
+		group := groups[i]
+		if group.Kind != image.BracketKindContinuous {
+			t.Fatalf("group %d: expected continuous kind, got %q", i, group.Kind)
+		}
+		if len(group.Members) != wantMembers {
+			t.Fatalf("group %d: expected %d members, got %d", i, wantMembers, len(group.Members))
+		}
+		if group.Leader.Id != group.Members[0].Id {
+			t.Fatalf("group %d: expected first sequence frame as leader", i)
+		}
+		if !strings.HasPrefix(group.ID, "ct-") {
+			t.Fatalf("group %d: expected ct- group id, got %q", i, group.ID)
+		}
+	}
+	if groups[0].Leader.Id != 1 || groups[1].Leader.Id != 5 {
+		t.Fatalf("unexpected continuous leaders: %d, %d", groups[0].Leader.Id, groups[1].Leader.Id)
 	}
 }

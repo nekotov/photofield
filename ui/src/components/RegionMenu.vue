@@ -27,9 +27,12 @@
         <div class="filename">
           {{ region.data.filename }}
         </div>
-        <div v-if="region.data.hdr" class="hdr pill">
-          HDR · {{ region.data.hdr.member_count }}
-          {{ region.data.hdr.member_count === 1 ? "frame" : "frames" }}
+        <div
+          v-if="region.data.hdr"
+          class="hdr pill"
+          :class="{ continuous: region.data.hdr.kind === 'continuous' }"
+        >
+          {{ sequenceLabel }}
         </div>
       </ui-card-media-content>
     </ui-card-media>
@@ -37,8 +40,7 @@
 
     <ui-card-actions class="actions">
       <div v-if="region.data.hdr && !expanded" class="hdr-summary">
-        HDR · {{ region.data.hdr.member_count }}
-        {{ region.data.hdr.member_count === 1 ? "frame" : "frames" }}
+        {{ sequenceLabel }}
       </div>
       <ui-nav class="nav">
         <ui-nav-item
@@ -85,7 +87,7 @@
           target="_blank"
           @click="$emit('close')"
         >
-          Download HDR set ({{ region.data.hdr.member_count }} files)
+          {{ bracketDownloadLabel }}
         </ui-nav-item>
         <ui-nav-item
           v-if="region.data.hdr && region.data.hdr.merged_dng"
@@ -214,6 +216,25 @@ export default {
     }
   },
   computed: {
+    isHDRGroup() {
+      const data = this.region?.data;
+      return !!data?.hdr && data.hdr.kind !== 'continuous';
+    },
+    sequenceLabel() {
+      const group = this.region?.data?.hdr;
+      if (!group) return '';
+      const frames = `${group.member_count} ${group.member_count === 1 ? 'frame' : 'frames'}`;
+      if (group.kind === 'continuous') return `Continuous · ${frames}`;
+      return `HDR · ${frames}`;
+    },
+    bracketDownloadLabel() {
+      const group = this.region?.data?.hdr;
+      if (!group) return '';
+      if (group.kind === 'continuous') {
+        return `Download sequence (${group.member_count} files)`;
+      }
+      return `Download HDR set (${group.member_count} files)`;
+    },
     fileUrl() {
       const data = this.region?.data;
       if (!data || !data.id || !data.filename) return null;
@@ -231,22 +252,22 @@ export default {
     },
     mergedDngUrl() {
       const data = this.region?.data;
-      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      if (!this.isHDRGroup || !data?.id || !data.hdr?.merged_dng) return null;
       return getMergedDngUrl(data.id);
     },
     hdrJpegUrl() {
       const data = this.region?.data;
-      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      if (!this.isHDRGroup || !data?.id || !data.hdr?.merged_dng) return null;
       return getHdrJpegUrl(data.id);
     },
     hdrTiffUrl() {
       const data = this.region?.data;
-      if (!data || !data.id || !data.hdr?.merged_dng) return null;
+      if (!this.isHDRGroup || !data?.id || !data.hdr?.merged_dng) return null;
       return getHdrTiffUrl(data.id);
     },
     hdrPreviewUrl() {
       const data = this.region?.data;
-      if (!data || !data.id) return null;
+      if (!this.isHDRGroup || !data?.id) return null;
       const thumbnail = data.thumbnails?.find((thumb) => thumb.name === "hdr");
       if (!thumbnail) return null;
       return getPreviewUrl(data.id, "hdr.jpg", { w: 1616, h: 1080 });
@@ -389,6 +410,10 @@ export default {
   background: #ffb300;
   color: #1a1a1a;
   font-weight: 600;
+}
+
+.hdr.continuous {
+  background: #7fc8ff;
 }
 
 .hdr-summary {

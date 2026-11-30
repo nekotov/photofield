@@ -45,6 +45,8 @@ func TestListHDRQualifier(t *testing.T) {
 		"/photos/hdr-leader.jpg",
 		"/photos/hdr-member.jpg",
 		"/photos/in-camera.jpg",
+		"/photos/continuous-leader.jpg",
+		"/photos/continuous-member.jpg",
 		"/photos/normal.jpg",
 	}
 	for _, path := range paths {
@@ -66,10 +68,13 @@ func TestListHDRQualifier(t *testing.T) {
 
 	leaderId := ids["/photos/hdr-leader.jpg"]
 	inCameraId := ids["/photos/in-camera.jpg"]
+	continuousId := ids["/photos/continuous-leader.jpg"]
 	if err := db.ReplaceBracketGroups([]image.BracketGroupRecord{
 		{FileId: leaderId, GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
 		{FileId: ids["/photos/hdr-member.jpg"], GroupId: "bracket-1", LeaderId: leaderId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindBracket},
 		{FileId: inCameraId, GroupId: "in-camera-1", LeaderId: inCameraId, MemberIndex: 0, MemberCount: 1, Complete: true, Kind: image.BracketKindInCameraHDR},
+		{FileId: continuousId, GroupId: "continuous-1", LeaderId: continuousId, MemberIndex: 0, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
+		{FileId: ids["/photos/continuous-member.jpg"], GroupId: "continuous-1", LeaderId: continuousId, MemberIndex: 1, MemberCount: 2, Complete: true, Kind: image.BracketKindContinuous},
 	}); err != nil {
 		t.Fatalf("replace bracket groups: %v", err)
 	}
@@ -93,16 +98,16 @@ func TestListHDRQualifier(t *testing.T) {
 			expect:   []string{"/photos/hdr-leader.jpg", "/photos/hdr-member.jpg", "/photos/in-camera.jpg"},
 		},
 		{
-			name:     "false excludes grouped photos",
+			name:     "false excludes HDR but keeps continuous cover",
 			query:    "hdr:false",
 			stackHDR: true,
-			expect:   []string{"/photos/normal.jpg"},
+			expect:   []string{"/photos/continuous-leader.jpg", "/photos/normal.jpg"},
 		},
 		{
-			name:     "negation excludes grouped photos",
+			name:     "negation excludes HDR but keeps continuous frames",
 			query:    "NOT hdr:true",
-			stackHDR: true,
-			expect:   []string{"/photos/normal.jpg"},
+			stackHDR: false,
+			expect:   []string{"/photos/continuous-leader.jpg", "/photos/continuous-member.jpg", "/photos/normal.jpg"},
 		},
 	}
 

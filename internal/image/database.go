@@ -70,8 +70,8 @@ type ListOptions struct {
 	FaceEmbedding  ai.Embedding
 	Extensions     []string
 	Batch          int
-	// StackHDR hides non-leader members of HDR bracket groups so the gallery
-	// shows one merged cover instead of every exposure.
+	// StackHDR hides non-leader members of HDR and continuous groups so the
+	// gallery shows one cover instead of every exposure or burst frame.
 	StackHDR bool
 }
 
@@ -2479,10 +2479,11 @@ func (source *Database) listWithPrefixIds(prefixIds []int64, options ListOptions
 				if options.Expression.HDR.Value {
 					sql += `
 						AND hdr_group.file_id IS NOT NULL
+						AND hdr_group.kind IN ('bracket', 'in-camera-hdr')
 					`
 				} else {
 					sql += `
-						AND hdr_group.file_id IS NULL
+						AND (hdr_group.file_id IS NULL OR hdr_group.kind = 'continuous')
 					`
 				}
 			}
@@ -2955,10 +2956,11 @@ func (source *Database) ListWithEmbeddings(dirs []string, options ListOptions) <
 			if options.Expression.HDR.Value {
 				sql += `
 					AND hdr_group.file_id IS NOT NULL
+					AND hdr_group.kind IN ('bracket', 'in-camera-hdr')
 				`
 			} else {
 				sql += `
-					AND hdr_group.file_id IS NULL
+					AND (hdr_group.file_id IS NULL OR hdr_group.kind = 'continuous')
 				`
 			}
 		}

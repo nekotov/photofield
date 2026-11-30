@@ -333,7 +333,7 @@ func (s *Service) Detect() error {
 		return err
 	}
 	s.cleanupPreviews(groups)
-	log.Printf("hdr: detected %d bracket group(s)", len(groups))
+	log.Printf("hdr: detected %d group(s)", len(groups))
 
 	go func(groups []Group) {
 		for _, group := range groups {

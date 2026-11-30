@@ -64,14 +64,11 @@
       ></detail-item>
       <detail-item
         v-if="photo.hdr"
-        icon="hdr_on"
+        :icon="photo.hdr.kind === 'continuous' ? 'burst_mode' : 'hdr_on'"
         class="swipeable"
         :loading="loading"
-        :title="photo.hdr.kind === 'in-camera-hdr' ? 'HDR (in-camera)' : 'HDR bracket'"
-        :subtitles="[
-          photo.hdr.member_count + (photo.hdr.member_count === 1 ? ' frame' : ' frames'),
-          photo.hdr.complete ? 'complete set' : 'incomplete set',
-        ]"
+        :title="groupTitle"
+        :subtitles="groupSubtitles"
         outlined
       ></detail-item>
       <detail-item
@@ -122,7 +119,7 @@
             :href="bracketDownloadUrl"
             download
           >
-            Download all {{ photo.hdr.member_count }} frames
+            {{ bracketDownloadLabel }}
           </a>
           <a
             v-if="mergedDngUrl"
@@ -267,8 +264,30 @@ const geoview = computed(() => {
   ];
 });
 
+const isHDRGroup = computed(() => {
+  return photo.value?.hdr?.kind !== 'continuous';
+});
+
+const groupTitle = computed(() => {
+  const group = photo.value?.hdr;
+  if (!group) return '';
+  if (group.kind === 'continuous') return 'Continuous sequence';
+  if (group.kind === 'in-camera-hdr') return 'HDR (in-camera)';
+  return 'HDR bracket';
+});
+
+const groupSubtitles = computed(() => {
+  const group = photo.value?.hdr;
+  if (!group) return [];
+  const frames = group.member_count + (group.member_count === 1 ? ' frame' : ' frames');
+  if (group.kind === 'continuous') {
+    return [frames, 'continuous shooting'];
+  }
+  return [frames, group.complete ? 'complete set' : 'incomplete set'];
+});
+
 const hdrPreviewUrl = computed(() => {
-  if (!photo.value?.hdr || !photo.value?.id) return null;
+  if (!isHDRGroup.value || !photo.value?.hdr || !photo.value?.id) return null;
   return getPreviewUrl(photo.value.id, "hdr.jpg", { w: 1616, h: 1080 });
 });
 
@@ -278,12 +297,12 @@ const downloadUrl = computed(() => {
 });
 
 const hdrJpegUrl = computed(() => {
-  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  if (!isHDRGroup.value || !photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
   return getHdrJpegUrl(photo.value.id);
 });
 
 const hdrTiffUrl = computed(() => {
-  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  if (!isHDRGroup.value || !photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
   return getHdrTiffUrl(photo.value.id);
 });
 
@@ -293,8 +312,16 @@ const bracketDownloadUrl = computed(() => {
   return getBracketDownloadUrl(photo.value.id);
 });
 
+const bracketDownloadLabel = computed(() => {
+  if (!photo.value?.hdr) return '';
+  if (photo.value.hdr.kind === 'continuous') {
+    return `Download sequence (${photo.value.hdr.member_count} files)`;
+  }
+  return `Download all ${photo.value.hdr.member_count} frames`;
+});
+
 const mergedDngUrl = computed(() => {
-  if (!photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
+  if (!isHDRGroup.value || !photo.value?.hdr?.merged_dng || !photo.value?.id) return null;
   return getMergedDngUrl(photo.value.id);
 });
 

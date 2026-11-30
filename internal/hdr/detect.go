@@ -17,7 +17,7 @@ const (
 	bracketMinEV  = 1.0
 )
 
-// Group is a detected HDR bracket or in-camera HDR set.
+// Group is a detected HDR bracket, in-camera HDR, or continuous sequence.
 type Group struct {
 	ID       string
 	Kind     string
@@ -27,7 +27,7 @@ type Group struct {
 	EVSpan   float64
 }
 
-// DetectGroups groups bracket metadata rows into HDR sets.
+// DetectGroups groups bracket metadata rows into HDR and continuous sets.
 func DetectGroups(rows []image.BracketMetaRow, imageExtensions []string) []Group {
 	rows = filterRows(rows, imageExtensions)
 	if len(rows) == 0 {
@@ -35,6 +35,11 @@ func DetectGroups(rows []image.BracketMetaRow, imageExtensions []string) []Group
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].DateTime.Equal(rows[j].DateTime) {
+			a := rows[i].Meta.SequenceNumber
+			b := rows[j].Meta.SequenceNumber
+			if a > 0 && b > 0 && a != b {
+				return a < b
+			}
 			return rows[i].Id < rows[j].Id
 		}
 		return rows[i].DateTime.Before(rows[j].DateTime)
@@ -43,6 +48,10 @@ func DetectGroups(rows []image.BracketMetaRow, imageExtensions []string) []Group
 	bursts := splitBursts(rows)
 	groups := make([]Group, 0, len(bursts))
 	for _, burst := range bursts {
+		if group, ok := groupContinuous(burst); ok {
+			groups = append(groups, group)
+			continue
+		}
 		group, ok := groupBurst(burst)
 		if ok {
 			groups = append(groups, group)
@@ -99,7 +108,9 @@ func splitBursts(rows []image.BracketMetaRow) [][]image.BracketMetaRow {
 				strings.EqualFold(last.Meta.CameraModel, row.Meta.CameraModel)
 			sequenceReset := row.Meta.SequenceNumber == 1 &&
 				last.Meta.SequenceNumber > 0 &&
-				row.Meta.SequenceLength > 1
+				(row.Meta.SequenceLength > 1 ||
+					isContinuousMode(row.Meta.ReleaseMode) ||
+					isContinuousMode(last.Meta.ReleaseMode))
 			if gap > bracketMaxGap || !sameCamera || sequenceReset {
 				bursts = append(bursts, current)
 				current = nil
@@ -111,6 +122,39 @@ func splitBursts(rows []image.BracketMetaRow) [][]image.BracketMetaRow {
 		bursts = append(bursts, current)
 	}
 	return bursts
+}
+
+func groupContinuous(burst []image.BracketMetaRow) (Group, bool) {
+	members := make([]image.BracketMetaRow, 0, len(burst))
+	for _, row := range burst {
+		if isContinuousMode(row.Meta.ReleaseMode) {
+			members = append(members, row)
+		}
+	}
+	if len(members) < 2 {
+		return Group{}, false
+	}
+	sort.SliceStable(members, func(i, j int) bool {
+		a := members[i].Meta.SequenceNumber
+		b := members[j].Meta.SequenceNumber
+		if a > 0 && b > 0 && a != b {
+			return a < b
+		}
+		if members[i].DateTime.Equal(members[j].DateTime) {
+			return members[i].Id < members[j].Id
+		}
+		return members[i].DateTime.Before(members[j].DateTime)
+	})
+
+	// The first frame of the sequence is the natural cover image.
+	leader := members[0]
+	return Group{
+		ID:       groupIDWithPrefix("ct-", members),
+		Kind:     image.BracketKindContinuous,
+		Complete: true,
+		Leader:   leader,
+		Members:  members,
+	}, true
 }
 
 func groupBurst(burst []image.BracketMetaRow) (Group, bool) {
@@ -221,6 +265,10 @@ func isBracketMode(mode string) bool {
 	return strings.Contains(strings.ToLower(mode), "bracket")
 }
 
+func isContinuousMode(mode string) bool {
+	return strings.Contains(strings.ToLower(mode), "continuous")
+}
+
 func evForRow(row image.BracketMetaRow, useCompensation bool) float64 {
 	if useCompensation {
 		return row.Meta.ExposureCompensation
@@ -286,11 +334,15 @@ func evRelativeTo(row image.BracketMetaRow, group Group) float64 {
 }
 
 func groupID(members []image.BracketMetaRow) string {
+	return groupIDWithPrefix("br-", members)
+}
+
+func groupIDWithPrefix(prefix string, members []image.BracketMetaRow) string {
 	paths := make([]string, len(members))
 	for i, member := range members {
 		paths[i] = member.Path
 	}
 	sort.Strings(paths)
 	sum := sha1.Sum([]byte(strings.Join(paths, "\n")))
-	return "br-" + hex.EncodeToString(sum[:8])
+	return prefix + hex.EncodeToString(sum[:8])
 }
